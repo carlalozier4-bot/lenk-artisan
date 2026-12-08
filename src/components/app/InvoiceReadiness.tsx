@@ -1,0 +1,18 @@
+import {useState} from "react";
+import {useServerFn} from "@tanstack/react-start";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {listBusiness} from "@/lib/btp.functions";
+import {saveInvoiceCompliance} from "@/lib/invoice-compliance.functions";
+import {invoiceMissingFields} from "@/lib/invoice-readiness";
+import type {Company} from "@/types/btp";
+import {Panel,Status} from "./ui";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {Label} from "@/components/ui/label";
+import {FacturxReport} from "./FacturxReport";
+export function InvoiceReadiness({company}:{company:Company}){
+ const list=useServerFn(listBusiness),save=useServerFn(saveInvoiceCompliance),qc=useQueryClient();const [id,setId]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const invoices=useQuery({queryKey:['business',company.id,'invoices'],queryFn:()=>list({data:{table:'invoices',companyId:company.id}})}),clients=useQuery({queryKey:['business',company.id,'clients'],queryFn:()=>list({data:{table:'clients',companyId:company.id}})});
+ const row=invoices.data?.find(r=>r.id===id),client=clients.data?.find(c=>c.id===row?.['client_id']);
+ return <><div className="mb-4">{invoices.error||clients.error?<p role="alert" className="text-destructive">Chargement des contrôles impossible.</p>:invoices.isPending||clients.isPending?<p role="status">Chargement des contrôles…</p>:<FacturxReport company={company} invoices={invoices.data??[]} clients={clients.data??[]}/>}</div><Panel title="Préparation des données de facturation"><div className="space-y-4 p-4"><Label htmlFor="invoice-review">Facture</Label><select id="invoice-review" className="native-select" value={id} onChange={e=>setId(e.target.value)}><option value="">Choisir une facture</option>{invoices.data?.map(i=><option key={i.id} value={i.id}>{String(i['number']??i.name)}</option>)}</select>{row&&<form key={id} className="space-y-4" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setError('');try{await save({data:{companyId:company.id,id,clientId:String(f.get('clientId'))||null,orderReference:String(f.get('orderReference')),chorusService:String(f.get('chorusService')),taxMention:String(f.get('taxMention')),dueDate:String(f.get('dueDate'))||null}});await qc.invalidateQueries({queryKey:['business',company.id,'invoices']});}catch(e){setError(e instanceof Error?e.message:'Enregistrement impossible');}finally{setBusy(false);}}}><div className="grid gap-3 sm:grid-cols-2"><div><Label htmlFor="invoice-client">Client</Label><select id="invoice-client" name="clientId" defaultValue={String(row['client_id']??'')} className="native-select"><option value="">Sélectionner</option>{clients.data?.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>{([['orderReference','Engagement EJ','order_reference'],['chorusService','Code service Chorus Pro','chorus_service'],['taxMention','Mention TVA ou autoliquidation','tax_mention'],['dueDate','Échéance','due_date']] as const).map(([name,label,column])=><div key={name}><Label htmlFor={name}>{label}</Label><Input id={name} name={name} type={name==='dueDate'?'date':'text'} defaultValue={String(row[column]??'')}/></div>)}</div><div className="flex flex-wrap gap-2">{invoiceMissingFields(company,row,client).map(m=><Status key={m} tone="warning">{m}</Status>)}</div><p className="text-xs text-muted-foreground">PDF de travail : validation XML EN 16931 et PDF/A-3 non effectuée. EJ et code service sont requis selon le destinataire public.</p>{error&&<p role="alert">{error}</p>}<Button disabled={busy} type="submit">Enregistrer les références</Button></form>}</div></Panel></>;
+}

@@ -1,0 +1,10 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { pageHead } from "@/lib/page-head";
+import { clearRecoveryPending, recoveryPending } from "@/lib/recovery-flag";
+export const Route=createFileRoute("/auth_/reset")({head:()=>pageHead("Nouveau mot de passe","Choisissez un nouveau mot de passe pour votre compte LENK OS."),component:Reset});
+function Reset(){const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);const password=String(new FormData(e.currentTarget).get("password"));const {error}=await supabase.auth.updateUser({password});if(!error)clearRecoveryPending();setMessage(error?(/session missing/i.test(error.message)?"Ce lien a expiré ou a déjà servi. Refaites une demande « Mot de passe oublié » depuis la page de connexion.":error.message):"Mot de passe mis à jour. Vous pouvez continuer.");setBusy(false);}return <div className="public-site min-h-screen"><main className="auth-main"><h1 className="mb-6 text-2xl">Nouveau mot de passe</h1><form onSubmit={submit} className="space-y-4"><Label htmlFor="new-password">Mot de passe</Label><Input id="new-password" name="password" type="password" minLength={8} required autoComplete="new-password"/><Button disabled={busy}>Enregistrer</Button></form><p role="status" className="my-4">{message}</p><Button asChild variant="outline"><Link to="/auth" onClick={()=>{if(recoveryPending()){clearRecoveryPending();void supabase.auth.signOut();}}}>Se connecter</Link></Button></main></div>;}

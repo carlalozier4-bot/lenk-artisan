@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0067_company_status_required).
+-- companies.tva_periodicity (mensuelle | trimestrielle | annuelle_simplifiee) et companies.status_confirmed_at :
+-- le statut de l'entreprise (forme, régime fiscal, TVA, périodicité) doit être confirmé explicitement avant d'utiliser le logiciel.

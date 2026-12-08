@@ -1,0 +1,1 @@
+-- Documentation : terms_acceptances (preuve d'acceptation des CGU : user_id, version, accepted_at serveur, ip, user_agent, source), RLS sans accès client, non modifiable, appliquée via MCP.

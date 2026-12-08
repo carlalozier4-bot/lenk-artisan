@@ -1,0 +1,1 @@
+-- Documentation : table teams + employees.team_id (remplace manager_employee_id), appliquée via MCP.

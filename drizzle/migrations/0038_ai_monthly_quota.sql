@@ -1,0 +1,4 @@
+-- Quota mensuel de lectures IA par entreprise (appliquée via MCP Supabase).
+-- ai_plan_quotas : un quota par offre (éditable dans Supabase > Table Editor).
+-- companies.ai_quota_override : quota particulier d'une entreprise (prioritaire sur l'offre).
+-- ai_quota_status(_company) : renvoie {used, quota} pour le mois en cours (fuseau Europe/Paris).

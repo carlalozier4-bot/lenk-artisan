@@ -1,0 +1,1 @@
+-- Documentation : validation à deux niveaux (employees.manager_employee_id, statuts pending_manager/pending_final, colonnes first_*), appliquée via MCP.

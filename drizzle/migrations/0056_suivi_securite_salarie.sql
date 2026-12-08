@@ -1,0 +1,4 @@
+-- Appliquée via Supabase (apply_migration 0056_suivi_securite_salarie).
+-- employees : trade, medical_opinion (apte/apte_reserves/inapte/a_passer), medical_opinion_date.
+-- employee_safety_items : une ligne de suivi (habilitation et/ou EPI + norme CE, VGP, émargement), RLS can_access_company(...,'employees'),
+-- trigger de cohérence salarié/entreprise, droits authenticated + service_role.

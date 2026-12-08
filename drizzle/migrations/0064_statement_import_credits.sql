@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0064_statement_import_credits).
+-- companies.import_credits ; import_authorize / import_refund / grant_import_credits (service_role uniquement) :
+-- import supplémentaire de relevé bancaire à 0,90 € au-delà des 2 inclus par mois.

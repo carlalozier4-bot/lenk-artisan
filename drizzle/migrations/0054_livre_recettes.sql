@@ -1,0 +1,1 @@
+-- Documentation : bank_statements, ledger_entries (écritures chaînées par empreinte, non modifiables ni supprimables, annulation par contre-écriture), ledger_verify, bucket privé bank-statements, colonnes lines_sum et duplicate_lines, appliquées via MCP.

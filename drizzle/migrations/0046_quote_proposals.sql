@@ -1,0 +1,1 @@
+-- Documentation : table quote_proposals (devis simplifiés à valider), appliquée via MCP.

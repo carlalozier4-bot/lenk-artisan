@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0057_vehicle_trips).
+-- vehicle_trips : trajets par véhicule (km > 0, ≤ 5000, pas de date future), RLS can_access_company(...,'expenses'),
+-- trigger de cohérence véhicule / chantier / entreprise, droits authenticated + service_role.

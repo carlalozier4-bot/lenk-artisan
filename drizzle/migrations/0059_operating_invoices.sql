@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0059_operating_invoices).
+-- operating_invoices : factures de fonctionnement de l'entreprise (téléphone, assurance, carburant, loyer…),
+-- RLS can_access_company(...,'expenses'), fichier dans le bucket company-documents (chemin préfixé par l'entreprise), droits authenticated + service_role.

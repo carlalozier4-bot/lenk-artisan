@@ -1,0 +1,60 @@
+# Applique les migrations métier (après le socle) sur la base Supabase LENK Artisans.
+# Jamais sur les bases BTP (lenk-os), Immo (lenk-immo), Hôtellerie (lenk-hotel) ou Automobile (lenk-auto).
+# Lancement manuel uniquement (onglet Actions > "Migrations base LENK Artisans" > Run workflow).
+# Le secret LENK_ARTISAN_DATABASE_URL se règle dans GitHub > Settings > Secrets and variables > Actions,
+# jamais dans le code ni dans le chat. Il ne doit JAMAIS pointer vers les bases BTP (lenk-os), Immo (lenk-immo), Hôtellerie (lenk-hotel) ou Automobile (lenk-auto).
+name: Migrations base LENK Artisans
+on:
+  workflow_dispatch:
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Garde-fou - base Artisans uniquement"
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          case "$DATABASE_URL" in *erivqfrdfhfhswlqbdgp*|*qhojikwtpykwvfhmmrul*|*cnpzzvpttdyeaqteqrew*|*acrntdiwmxrtnzujojbt*) echo "::error::Le secret pointe vers la base BTP, Immo, Hôtellerie ou Automobile. Arrêt."; exit 1 ;; esac
+          case "$DATABASE_URL" in *obxkakpjnsbunpckfelk*) echo "Base LENK Artisans." ;; *) echo "::error::Le secret ne pointe pas vers la base Artisans."; exit 1 ;; esac
+      - name: "Diagnostic de l'adresse (sans afficher le mot de passe)"
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          python3 - <<'PY'
+          import os, urllib.parse as u
+          raw = os.environ["DATABASE_URL"].strip()
+          print("commence par postgresql:// :", raw.startswith("postgresql://"))
+          print("espaces ou retours a la ligne :", raw != os.environ["DATABASE_URL"] or " " in raw)
+          p = u.urlsplit(raw)
+          pw = p.password or ""
+          print("utilisateur :", p.username)
+          print("serveur :", p.hostname, "port :", p.port, "base :", p.path)
+          print("longueur du mot de passe :", len(pw))
+          print("contient encore YOUR-PASSWORD ou TONMOTDEPASSE :", "YOUR-PASSWORD" in raw or "TONMOTDEPASSE" in raw)
+          print("contient des crochets [ ] :", "[" in pw or "]" in pw)
+          print("caracteres speciaux dans le mot de passe :", any(not c.isalnum() for c in pw))
+          PY
+      - name: "Test de connexion a la base"
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "select 'connexion OK' as test;" || {
+            echo "::error::Connexion impossible. Verifiez le secret : adresse 'Session pooler', mot de passe sans crochets [ ].";
+            exit 1; }
+      - name: Appliquer les migrations
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "create table if not exists public.lenk_schema_migrations (name text primary key, applied_at timestamptz not null default now()); alter table public.lenk_schema_migrations enable row level security;"
+          # Ordre : migrations héritées d'Immo (supabase/immo), puis Hôtellerie (supabase/hotel, préfixées hotel_),
+          # puis Automobile (supabase/auto, préfixées auto_), puis Artisans (supabase/artisan, préfixées artisan_).
+          for f in $(ls supabase/immo/*.sql | sort) $(ls supabase/hotel/*.sql 2>/dev/null | sort) $(ls supabase/auto/*.sql 2>/dev/null | sort) $(ls supabase/artisan/*.sql 2>/dev/null | sort); do
+            case "$f" in supabase/hotel/*) n="hotel_$(basename "$f")" ;; supabase/auto/*) n="auto_$(basename "$f")" ;; supabase/artisan/*) n="artisan_$(basename "$f")" ;; *) n=$(basename "$f") ;; esac
+            done=$(psql "$DATABASE_URL" -tAc "select 1 from public.lenk_schema_migrations where name='$n'")
+            if [ "$done" = "1" ]; then echo "deja appliquee : $n"; continue; fi
+            echo "application : $n"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -1 -f "$f" || { echo "::error::Echec sur $n"; exit 1; }
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "insert into public.lenk_schema_migrations(name) values ('$n')"
+          done
+          echo "Toutes les migrations sont appliquees."

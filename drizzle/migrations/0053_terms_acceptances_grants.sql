@@ -1,0 +1,1 @@
+-- Documentation : droits select/insert accordés à service_role sur terms_acceptances (oubliés à la première migration), appliqué via MCP.

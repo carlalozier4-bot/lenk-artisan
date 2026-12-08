@@ -1,0 +1,69 @@
+# Roadmap
+- [x] Demande actuelle : journal bancaire/import CSV/rapprochement manuel, déboursé détaillé, affectation/rentabilité par corps d’état et indemnités sur barèmes saisis ajoutés ; rapport version 3 livré ; 122 tests réussis/12 ignorés.
+- [ ] Recette des quatre modules : aucun compte d’authentification disponible ; parcours connectés non vérifiés, test bancaire ignoré faute de droit de verrouillage dans la connexion de test. Synchronisation bancaire et ventilation intra-facture hors périmètre implémenté.
+- [x] Écarts restants — premier lot : taux URSSAF explicitement saisi et taux enregistrés préservés ; cache évincé avant changement d’identité et formulaires réinitialisés ; taux de retard figé aussi à l’insertion émise. Défauts reproduits avant correction puis tests réussis ; total 113 réussis/11 ignorés, démo/connexion ordinateur et téléphone sans erreur.
+- [ ] Recette du premier lot en entreprise réelle : ouverture de session à nouveau impossible, aucun utilisateur d’authentification disponible ; parcours fiscal et changement entre deux comptes non vérifiés bout en bout.
+- [x] Actualiser le rapport d’audit des 22 modules : version 2 séparée livrée, état P1–P5 et limites de validation ; 108 tests réussis/11 ignorés rejoués, sans modification applicative.
+- [x] Demande actuelle : P1–P5 implémentées sans changement de navigation ; 108 tests réussis, 11 ignorés, écrans publics/démo sans erreur ordinateur/téléphone.
+- [ ] Recette P1–P5 connectée et devis signé/budget : aucun utilisateur disponible pour ouvrir une session ; test transactionnel de signature bloqué par les droits UPDATE du compte de test, sans élargissement des droits.
+- [x] Audit 22 modules du 5 novembre : couverture ≈ 45 %, rapport livré ; aucun module 100 % conforme, écart principal démo riche vs réel pauvre
+- [x] Audit 22 modules — P1 : contraintes statuts chantier/facture/devis et TVA validées en base ; Planifié conservé, statuts inconnus et TVA 17 % rejetés lors des tests.
+- [x] Audit 22 modules — P2 : vue invoker dépenses événementielles + MO historique, branchée cockpit réel ; locations/sous-traitance via dépenses, acquisitions et registres exclus pour éviter doublons ; liaison explicite des dépenses de paie aux pointages.
+- [x] Audit 22 modules — P3 : devis signé immuable par trigger et première acceptation initialisant le budget sans écrasement par versions ultérieures ; recette bloquée ci-dessus.
+- [x] Audit 22 modules — P4 : taux annuel contractuel configurable et figé à émission ; estimations distinctes du solde, indemnité 40 € professionnels seulement, mentions PDF ; aucun taux légal inventé ni envoi automatique.
+- [x] Audit 22 modules — P5 : encours factures émises moins encaissements, plafond TTC nullable et alerte CRM ; filtres client/entreprise et exclusion brouillons testés.
+- [x] Audit 22 modules — journal bancaire et rapprochement manuel partiel/multiple ajoutés ; comptes/mouvements et liens immuables, pas de synchronisation bancaire.
+- [x] Audit 22 modules — rentabilité par corps d’état (affectation de pièces entières) et indemnités zones/paniers/transport/trajet datées sur barèmes entreprise.
+- [ ] Audit 22 modules — coefficient K et point mort : absents.
+- [x] Portail client chantier : route isolée sans modification sidebar, secret hashé/révocable/expirant lié au client initial, avancement éditable, photos partagées privées, factures émises explicitement visibles et liens de paiement existants par facture ; récapitulatif PDF non certifié
+- [x] Dictée journal : MediaRecorder, transcription IA et structuration server-only, enregistrement automatique à relire, journal éditable et ajout photo avec partage explicite ; contrôles company/project/resource et formats audio
+- [ ] Recette portail/dictée réelle : aucune session entreprise disponible ; génération de lien, audio réel jusqu’à enregistrement, galerie et ouverture du paiement non vérifiés bout en bout ; 98 tests passent, 10 ignorés, portail fermé testé ordinateur/téléphone
+- [x] Brief sécurisation actuel : contraintes de chemins validées, verrous limités à l’entreprise et au bon compartiment, cumuls arrondis/HT historique d’avenant/TVA/prorata/limite 5 % corrigés ; modèles J-3/J/J+7/J+15 personnalisables avec chantier ; 75 tests réussis, 10 ignorés, factures démo vérifiées ordinateur/téléphone
+- [ ] Brief sécurisation — envoi : domaine détenu à configurer, service multi-expéditeurs à établir ; aucun email envoyé ou automatisme activé
+- [ ] Brief sécurisation — recette réelle : création et relecture des modèles/situations et téléchargements inter-entreprises non vérifiés ; aucune session disponible, tests SET ROLE/RPC non autorisés
+- [x] Audit du 5 novembre : 79 tests réussis / 10 ignorés, 26 tables RLS sans lecture anonyme, 15 adresses vérifiées sans erreur navigateur ; rapport livré sans modifier navigation/design/données
+- [x] Audit — protection documentaire : chemins étrangers rejetés par contrainte et verrous limités au company_id ; régression transactionnelle annulée réussie, recette via deux sessions encore bloquée ci-dessus
+- [ ] Audit — calculs : arrondi, TVA et tarifs de pointage historiques corrigés ; défaut ACRE 21,2 % encore à corriger. Pointages existants repris au contrat actuel faute d’historique antérieur.
+- [ ] Audit — avancement antérieur et cache lors d’un changement de compte : rapprochement à compléter et risque de cache à reproduire avec deux sessions indisponibles
+- [ ] Audit — vues 360°, rentabilité par lot, photos terrain et espace salarié : fonctionnalités absentes ou partielles, à compléter lors de la prochaine phase métier
+- [x] Brief complémentaire : type client et ajout manuel explicite, bibliothèque de prix de référence, registre et statuts de devis, temps/coûts MO et matériaux éditables
+- [x] Fiscalité mensuelle : facturation distincte des encaissements réels, taux historique par période et statut déclaré par le dirigeant ; encaissements append-only avec contrôle du solde
+- [x] Relances J-3/J/J+7/J+15 : préparation/personnalisation/archivage, exclusion payé/annulé et déduction des encaissements ; aucun envoi simulé
+- [x] Identité d’expédition souhaitée par entreprise et états agenda non configurés dans les écrans existants
+- [x] Assistant BTP : chat et projets devis/contrat/trame DGD/LRAR avec confirmation, lignes et calculs déterministes ; appels connectés non vérifiés
+- [ ] Google Agenda personnel : demande de configuration refusée ; aucun client lié, synchronisation inactive
+- [ ] Calendly personnel : aucun client configuré dans l’espace de travail ; connexion et partage des liens attendent sa configuration
+- [ ] Envoi multi-domaines et relances automatiques : aucun domaine configuré, capacité multi-expéditeurs non établie ; service adapté et preuve d’envoi nécessaires
+- [ ] Recette complémentaire en compte réel et deux entreprises : aucun utilisateur d’authentification disponible, contrôles comportementaux non exécutés
+- [x] Brief du 5 novembre : plan approuvé, CRM modifiable/WhatsApp/recherche, devis et situations détaillés, PDF avec destinataire et totaux, fiches chantiers
+- [x] Stocks physiques : réceptions/consommations atomiques, historique immuable et clés anti-doublon ; exécution RPC connectée non vérifiée
+- [x] Contrats horaires/forfait jour, pointages multi-chantiers, préparation CSV de paie et coût non payé affiché en pilotage
+- [x] Parc propre/locations, fiches sécurité/DUERP/FDS, dépenses manuelles avec catégories/chantiers et récapitulatifs
+- [x] Factures : date et totaux dédiés, émission numérotée sous verrou et protection des factures émises ; appels réels non vérifiés
+- [ ] Recette des nouveaux parcours réels et opérations atomiques : aucun compte disponible ; 4 tests RPC ignorés faute de droit EXECUTE, sans élargissement des droits
+- [ ] Emails et partage sécurisé des documents : domaine expéditeur à configurer, puis preuve de livraison à vérifier
+- [ ] Production Factur-X final et parapheur certifié : prestataires, conditions et accès de test à fournir ; aucun service connecté
+- [ ] Accès compagnons/photos et droits individuels : comptes et affectations réels à fournir pour validation ; formulaires actuels destinés à la gestion d’entreprise, pas portail individuel certifié
+- [ ] Seuils de ratios, paramètres comptables d’amortissement et mentions réglementaires des panneaux : validation métier nécessaire ; aucune qualification inventée
+- [x] Contrôles automatiques par facture et rapport des erreurs / preuves Factur-X restant à certifier ; 23 tests passent et sélection démo vérifiée
+- [ ] Vérifier le téléchargement du rapport depuis une facture réelle : session indisponible (aucun compte test accessible)
+- [x] Remplacer les quatre écrans de démonstration en préparation ; conserver les vues réelles connectées sans mocks
+- [x] Assistant juridique IA : rédaction liée à une facture, relecture, export et archivage ; appel IA testé sur cas fictif
+- [ ] Audit RLS : opérations entre deux comptes réels bloquées par absence de comptes et droit SET ROLE indisponible ; 12 tests de schéma passent
+- [x] Factures : saisie des références EJ, Chorus, mention TVA et client, contrôles de données ; certification Factur-X exclue
+- [x] Connexion : page sombre émeraude/ambre, deux onglets et accès démo vérifiés
+- [x] Unifier Pointage et Extras en conservant les anciennes URL
+- [x] Dépenses IA : PDF rendus en images, extraction et relecture avant sauvegarde ; lecture photo fictive testée
+- [ ] Parcours réels courriers et dépenses, dont PDF jusqu’à sauvegarde et relecture : connexion à un compte nécessaire
+- [x] Demande actuelle : vérifier RLS et droits, sécuriser la démo et injecter l’identité entreprise dans les documents
+- [ ] Validation du parcours connecté et CRUD inter-entreprises : aucun compte disponible et connexion de test sans droit SET ROLE authenticated
+- [x] Priorité : contrats salariés à coût horaire ou forfait jour et heures multi-chantiers disponibles ; préparation de paie estimative et réserve MO distinctes, pas bulletin légal
+- [x] Pare-feu fiscal (Tableau de bord + Fiscalité), Boule de cristal 90 j (Trésorerie)
+- [x] Bouclier URSSAF (Sous-traitance), SEPA pain.001 (Hub Extras), DGD (Devis)
+- [ ] Brief "Enrichis les modules Achats & Stocks…" (MRP, RFA, Rentabilité, Pointage, Engins)
+- [ ] Brief "Finalise les modules de conformité…" (DUERP, FDS, Déchets, Guide, Modèle facture)
+- [x] Façade publique, connexion et onboarding conservés sans réécriture des écrans internes ; validation connectée suivie ci-dessus
+- [x] Fondations multi-entreprises et séparation démo/réel ; audit comportemental bloqué décrit ci-dessus
+- [x] Calculs partagés de situations et rentabilité avec tests ; situations raccordées au nouvel éditeur
+- [x] Premiers enrichissements CRM/devis/achats/parc/salariés/conformité/ratios ; certification, portail individuel et seuils métier restent explicitement ouverts
+- [ ] Factur-X validé et parapheur sécurisé : validation PDF/A-3 + XML EN 16931 et services de transmission/signature externes nécessaires

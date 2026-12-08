@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0068_tva_settings_and_asset_marks).
+-- companies.tva_due_day : jour limite de dépôt de la CA3, paramétré par l'entreprise.
+-- tva_asset_marks : achats marqués « immobilisation » (ligne 19 de la CA3 / 23 de la CA12). RLS activée, accès service_role uniquement.

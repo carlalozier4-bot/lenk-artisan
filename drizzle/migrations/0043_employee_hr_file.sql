@@ -1,0 +1,3 @@
+-- Dossier RH du salarié (appliquée via MCP Supabase).
+-- employees : identité, coordonnées, contrat, santé et sécurité, départ ; contraintes de cohérence (type de contrat, dates, heures).
+-- Aucune politique ajoutée : l'accès reste celui de employees_tenant (dirigeant uniquement, les salariés n'ont pas le droit « employees »).

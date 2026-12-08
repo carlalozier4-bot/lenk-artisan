@@ -1,0 +1,1 @@
+-- Documentation : site_photos.shared + read_client_portal étendu aux photos partagées, appliquée via MCP.

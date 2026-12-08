@@ -1,0 +1,3 @@
+-- Packs de lectures IA (appliquée via MCP Supabase) :
+-- companies.ai_credits (protégé : modifiable seulement par le serveur), ai_credit_grants (1 ligne par session Stripe),
+-- ai_quota_status / ai_authorize (quota du mois puis crédits, atomique), ai_refund_credit et grant_ai_credits (service_role uniquement).

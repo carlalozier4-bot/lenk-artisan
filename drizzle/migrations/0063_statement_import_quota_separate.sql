@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0063_statement_import_quota_separate).
+-- ai_quota_status ne compte plus les lectures de relevés (kind statement%) : les relevés ont leur propre compteur (2 imports par mois, vérifié dans beginStatement)
+-- et leurs propres analyses (2 offertes puis crédits). Les lectures de factures restent à part.

@@ -1,0 +1,4 @@
+import { z } from 'zod';
+export const reportSchema=z.object({weather:z.string().max(2000),progress:z.string().max(4000),incidents:z.string().max(4000),materials:z.string().max(4000)});
+export const audioSchema=z.object({companyId:z.string().uuid(),projectId:z.string().uuid(),audio:z.string().min(1).max(12000000).regex(/^[A-Za-z0-9+/]+={0,2}$/),mime:z.enum(['audio/webm','audio/ogg','audio/mp4','audio/wav'])});
+export function reportNotes(report:z.infer<typeof reportSchema>){return `Météo : ${report.weather}\nAvancement : ${report.progress}\nIncidents : ${report.incidents}\nMatériaux utilisés : ${report.materials}`;}

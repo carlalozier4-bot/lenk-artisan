@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0065_statement_bank_sync_and_counters).
+-- companies.import_counted_from (remise à zéro du compteur d'imports) ; sync_statement_to_bank : les lignes d'un relevé lu alimentent le journal bancaire
+-- (compte « Compte courant (relevés importés) », solde d'ouverture = relevé le plus ancien), donc le solde du tableau de bord et le rapprochement.

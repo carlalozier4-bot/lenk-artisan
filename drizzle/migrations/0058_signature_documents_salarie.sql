@@ -1,0 +1,3 @@
+-- Appliquée via MCP (0058_signature_documents_salarie) : signature du salarié depuis son espace (signed_via, signed_at),
+-- table employee_documents (copies de diplômes, avis d'aptitude) + bucket privé employee-documents, protection de la signature par trigger.
+-- Voir l'historique des migrations Supabase pour le SQL exact.

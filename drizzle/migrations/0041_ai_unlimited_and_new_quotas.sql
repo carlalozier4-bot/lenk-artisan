@@ -1,0 +1,4 @@
+-- Option illimitée et nouveaux quotas (appliquée via MCP Supabase).
+-- companies.ai_unlimited / ai_unlimited_subscription_id : posés par le webhook Stripe uniquement (protégés par le trigger et la politique d'insertion).
+-- ai_quota_status / ai_authorize : une entreprise illimitée n'est pas bloquée par le quota mensuel.
+-- ai_plan_quotas : autonome et visio passent à 0 (5 lectures offertes une seule fois à l'achat, via grant_ai_credits).

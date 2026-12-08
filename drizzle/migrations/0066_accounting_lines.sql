@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0066_accounting_lines).
+-- acc_lines : écritures comptables en partie double (une ligne = une ligne du FEC), RLS lecture can_access_company(...,'invoices'),
+-- écriture réservée au service_role. Triggers : une ligne validée (valid_date) est figée ; un exercice validé ne reçoit plus d'écriture.

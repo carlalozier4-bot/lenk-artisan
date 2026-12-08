@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0069_accounting_closing_inputs).
+-- acc_opening_balances (bilan d'ouverture), acc_loans (emprunts), acc_closing_items (stocks, FNP, FAE, CCA, PCA), acc_assets (immobilisations).
+-- RLS activée, accès service_role uniquement (via les fonctions serveur réservées au propriétaire).

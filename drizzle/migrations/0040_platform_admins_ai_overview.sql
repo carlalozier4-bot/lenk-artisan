@@ -1,0 +1,3 @@
+-- Page d'administration (appliquée via MCP Supabase).
+-- platform_admins : administrateurs de la plateforme, sans accès navigateur (service_role uniquement).
+-- admin_ai_overview() : consommation IA du mois par entreprise, exécutable par service_role uniquement.

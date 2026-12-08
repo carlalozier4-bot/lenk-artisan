@@ -1,0 +1,40 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Clés PUBLIQUES de Supabase (conçues pour être dans le navigateur, protégées par RLS).
+  # Les secrets (clé service, IA, Stripe) se règlent dans l'interface Netlify, jamais ici.
+  VITE_SUPABASE_URL = "https://obxkakpjnsbunpckfelk.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0IVMfLZ2vvjCShWC19ljiQ_JZa6_YWY"
+
+# Application installable (PWA) : le service worker doit toujours être revalidé, sinon une mise à jour du site peut rester bloquée sur les téléphones.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/manifest-*.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "public, max-age=3600"
+
+# En-têtes de sécurité sur toutes les pages. (Pas de Content-Security-Policy stricte : à introduire seulement après test en conditions réelles, au risque de bloquer l'application.)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), interest-cohort=()"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+
+# La page de réservation en ligne peut être intégrée (iframe) dans le site de l'établissement.
+[[headers]]
+  for = "/reserver"
+  [headers.values]
+    Content-Security-Policy = "frame-ancestors *"

@@ -1,0 +1,2 @@
+-- Appliquée via Supabase (apply_migration 0062_ai_free_reads_5).
+-- Lectures IA de factures offertes chaque mois : 10 -> 5 (ai_plan_quotas.essai et valeur par défaut de ai_quota_status).

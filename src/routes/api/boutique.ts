@@ -1,0 +1,83 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+/**
+ * API publique de la boutique (remplace doGet / doPost du script « Reservations ») :
+ *   GET  /api/boutique?b=<identifiant>          → produits en vente et stock restant
+ *   POST /api/boutique?b=<identifiant>  (JSON)  → précommande, liste d'attente (type "attente") ou demande de devis (type "devis")
+ * Les contrôles (stock, e-mail, quantité, anti-robots, abus) sont faits dans la base (art_public_submit).
+ * L'artisane reçoit un e-mail à chaque envoi accepté.
+ */
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Cache-Control": "no-store",
+};
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
+const slugOf = (request: Request) =>
+  (new URL(request.url).searchParams.get("b") ?? "").trim().toLowerCase();
+
+async function db() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+}
+
+async function get(request: Request) {
+  const slug = slugOf(request);
+  if (!/^[a-z0-9-]{3,60}$/.test(slug)) return json({ ok: false, raison: "boutique" }, 404);
+  const { data, error } = await (await db()).rpc("art_public_catalog", { p_slug: slug });
+  if (error) return json({ ok: false, raison: "erreur" }, 500);
+  return data ? json(data) : json({ ok: false, raison: "boutique" }, 404);
+}
+
+async function post(request: Request) {
+  const slug = slugOf(request);
+  if (!/^[a-z0-9-]{3,60}$/.test(slug)) return json({ ok: false, raison: "boutique" }, 404);
+  const raw = await request.text();
+  if (raw.length > 8000) return json({ ok: false, raison: "trop" }, 413);
+  let p: Record<string, unknown>;
+  try {
+    p = JSON.parse(raw || "{}") as Record<string, unknown>;
+  } catch {
+    return json({ ok: false, raison: "erreur" }, 400);
+  }
+  if (typeof p !== "object" || p === null || Array.isArray(p))
+    return json({ ok: false, raison: "erreur" }, 400);
+  const s = await db();
+  const { data, error } = await s.rpc("art_public_submit", { p_slug: slug, p });
+  if (error) return json({ ok: false, raison: "erreur" }, 500);
+  const res = data as { ok: boolean; id?: string; type?: string };
+  if (res.ok && res.id) {
+    try {
+      const table = res.type === "devis" ? "art_quote_requests" : "art_reservations";
+      const row = await s.from(table).select("company_id,product_id").eq("id", res.id).single();
+      const r = row.data as { company_id: string; product_id?: string | null } | null;
+      if (r) {
+        const prod = r.product_id
+          ? await s.from("art_products").select("name").eq("id", r.product_id).maybeSingle()
+          : null;
+        const { notifyArtSubmission } = await import("@/lib/artisan-mail.server");
+        await notifyArtSubmission(
+          s as never,
+          r.company_id,
+          res.type ?? "",
+          p,
+          String((prod?.data as { name?: string } | null)?.name ?? ""),
+        );
+      }
+    } catch {
+      /* l'enregistrement est fait ; seul l'e-mail d'alerte a échoué */
+    }
+  }
+  return json(res, res.ok ? 200 : 409);
+}
+
+export const Route = createFileRoute("/api/boutique")({
+  server: {
+    handlers: {
+      GET: ({ request }) => get(request),
+      POST: ({ request }) => post(request),
+      OPTIONS: () => new Response(null, { status: 204, headers: CORS }),
+    },
+  },
+});

@@ -1,0 +1,3 @@
+-- Appliquée via Supabase (apply_migration 0061_statement_analyses).
+-- statement_analyses : analyse IA d'un relevé (postes, remarques, totaux), une seule par relevé ;
+-- companies.analysis_credits ; analysis_status / analysis_authorize / analysis_refund / grant_analysis_credits (2 analyses offertes puis crédits).

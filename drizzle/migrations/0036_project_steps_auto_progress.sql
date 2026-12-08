@@ -1,0 +1,5 @@
+-- Étapes de chantier créées depuis les lignes des devis/avenants signés ; l'avancement du chantier est calculé (montant des étapes terminées / total).
+-- Table project_steps, fonctions recompute_project_progress / make_project_steps, déclencheurs a_/b_project_steps_* et d_project_steps_on_signature.
+-- Appliqué sur le projet (migration « project_steps_auto_progress »).
+-- Les lignes de devis peuvent porter des « steps » (étapes de réalisation) : make_project_steps crée une case à cocher par étape,
+-- le montant de la ligne étant réparti à parts égales (migration « project_steps_from_line_steps »).

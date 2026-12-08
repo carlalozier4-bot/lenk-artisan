@@ -1,0 +1,2 @@
+-- Documentation : appliquée via MCP. Tables time_punches (pointages horodatés, immuables, heure serveur)
+-- et work_day_controls (journée contrôlée par le dirigeant, unique par salarié et par jour).

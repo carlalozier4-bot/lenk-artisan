@@ -1,0 +1,1 @@
+-- Documentation : table client_proposals (demandes de clients à valider), appliquée via MCP.

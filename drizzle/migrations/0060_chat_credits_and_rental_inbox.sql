@@ -1,0 +1,4 @@
+-- Appliquée via Supabase (apply_migration 0060_chat_credits_and_rental_inbox).
+-- companies.chat_credits ; ai_quota_status ne compte plus les messages du chat (kind assistant_chat%) ;
+-- chat_status / chat_authorize / chat_refund_credit / grant_chat_credits (4 messages offerts par mois puis crédits) ;
+-- pending_rental_invoices : factures de location lues par l'IA, à classer dans la bonne fiche (RLS can_access_company(...,'expenses')).

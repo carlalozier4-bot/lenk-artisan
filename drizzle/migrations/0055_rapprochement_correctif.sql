@@ -1,0 +1,4 @@
+-- Appliquée via Supabase (apply_migration 0055_rapprochement_correctif).
+-- bank_matches : colonnes corrects_id / reason / voided_receipt_id, index unique d'une correction par rapprochement,
+-- motif ≥ 10 caractères, receipt_id ON DELETE SET NULL; validate_bank_match (security definer) gère la voie « correction »
+-- (retire l'encaissement lié, ignore les rapprochements corrigés dans les totaux); rpc correct_bank_match(_company,_match,_reason,_key).

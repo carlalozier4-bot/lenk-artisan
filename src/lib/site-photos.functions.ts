@@ -1,0 +1,11 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+const scope={companyId:z.string().uuid(),projectId:z.string().uuid(),logId:z.string().uuid()};
+export const uploadSitePhoto=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({...scope,image:z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(6000000),caption:z.string().max(1000),shared:z.boolean()}).parse(v)).handler(async({data,context})=>{
+ const log=await context.supabase.from('site_logs').select('id').eq('id',data.logId).eq('company_id',data.companyId).eq('project_id',data.projectId).single();if(log.error)throw new Error('Rapport du chantier introuvable');
+ const mime=data.image.slice(5,data.image.indexOf(';'));const base64=data.image.slice(data.image.indexOf(',')+1);const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));const ext=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';const path=`${data.companyId}/site-photos/${data.projectId}/${crypto.randomUUID()}.${ext}`;
+ const upload=await context.supabase.storage.from('company-documents').upload(path,bytes,{contentType:mime,upsert:false});if(upload.error)throw new Error('Photo non téléchargée');
+ const insert=await context.supabase.from('site_log_photos').insert({company_id:data.companyId,project_id:data.projectId,site_log_id:data.logId,object_path:path,caption:data.caption,shared:data.shared}).select('id').single();if(insert.error){await context.supabase.storage.from('company-documents').remove([path]);throw new Error('Photo non enregistrée');}return insert.data;
+});
+export const listSitePhotos=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({companyId:z.string().uuid(),projectId:z.string().uuid()}).parse(v)).handler(async({data,context})=>{const rows=await context.supabase.from('site_log_photos').select('*').eq('company_id',data.companyId).eq('project_id',data.projectId);if(rows.error)throw new Error('Photos inaccessibles');return await Promise.all(rows.data.map(async photo=>{const r=await context.supabase.storage.from('company-documents').createSignedUrl(photo.object_path,60);return {...photo,url:r.data?.signedUrl??''};}));});

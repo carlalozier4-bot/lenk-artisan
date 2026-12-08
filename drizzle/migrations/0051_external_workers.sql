@@ -1,0 +1,1 @@
+-- Documentation : external_workers (sous-traitants et extras), worker_id sur time_punches/work_day_controls/site_photos/company_invitations, accept_company_invitation étendue, appliquée via MCP.

@@ -1,0 +1,5 @@
+-- Espace salarié, lot 1 (appliquée via MCP Supabase).
+-- company_invitations : invitations à usage unique (jeton haché, 7 jours), accès serveur uniquement.
+-- accept_company_invitation(_token_hash, _user) : crée le membre et lie sa fiche salarié, atomiquement (service_role).
+-- timesheets : le patron seul y accède en direct ; le salarié passe par le serveur (ses lignes uniquement, sans taux de paie).
+-- timesheets.entered_by : compte qui a saisi le pointage (salarié) ; null = saisi par le dirigeant.

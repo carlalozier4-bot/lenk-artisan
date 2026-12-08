@@ -1,0 +1,1 @@
+-- Documentation : bucket privé site-photos + table site_photos immuable (photos en direct, jeton à usage unique), appliquée via MCP.

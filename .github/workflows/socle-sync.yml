@@ -1,0 +1,59 @@
+# Installe dans la base LENK Artisans le socle LENK OS à partir des fichiers supabase/socle/*.sql du dépôt.
+# Aucune lecture ni écriture sur les bases BTP (lenk-os), Immo (lenk-immo), Hôtellerie (lenk-hotel) ou Automobile (lenk-auto).
+# Garde-fou : arrêt si LENK_ARTISAN_DATABASE_URL ne pointe pas vers la base Artisans (ARTISAN_REF), ou s'il pointe vers BTP / Immo / Hôtellerie / Automobile.
+name: Installer le socle depuis LENK OS
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      BTP_REF: erivqfrdfhfhswlqbdgp
+      IMMO_REF: qhojikwtpykwvfhmmrul
+      HOTEL_REF: cnpzzvpttdyeaqteqrew
+      AUTO_REF: acrntdiwmxrtnzujojbt
+      ARTISAN_REF: obxkakpjnsbunpckfelk
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Garde-fou - cible Artisans uniquement"
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Secret LENK_ARTISAN_DATABASE_URL vide ou introuvable (vérifier le nom exact, onglet Actions > Repository secrets)."; exit 1; fi
+          echo "commence par postgresql:// : $(case "$DATABASE_URL" in postgresql://*) echo oui;; *) echo non;; esac)"
+          echo "contient supabase : $(case "$DATABASE_URL" in *supabase*) echo oui;; *) echo non;; esac)"
+          echo "longueur : ${#DATABASE_URL}"
+          case "$DATABASE_URL" in *"$BTP_REF"*|*"$IMMO_REF"*|*"$HOTEL_REF"*|*"$AUTO_REF"*) echo "::error::Le secret pointe vers la base BTP, Immo, Hôtellerie ou Automobile. Arrêt."; exit 1 ;; esac
+          case "$DATABASE_URL" in *"$ARTISAN_REF"*) echo "Cible : base LENK Artisans." ;; *) echo "::error::Le secret ne pointe pas vers la base Artisans."; exit 1 ;; esac
+          psql "$DATABASE_URL" -tAc "select 'connexion OK'"
+      - name: "Remettre à zéro la base Artisans (vide, aucune donnée client)"
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          rows=$(psql "$DATABASE_URL" -tAc "select coalesce(sum(n_live_tup),0) from pg_stat_user_tables where schemaname='public' and relname in ('companies','clients','invoices')")
+          if [ "${rows:-0}" -gt 0 ]; then echo "::error::La base Artisans contient déjà des données. Remise à zéro refusée."; exit 1; fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$ declare r record; begin
+            for r in select policyname from pg_policies where schemaname='storage' and tablename='objects' loop
+              execute format('drop policy if exists %I on storage.objects', r.policyname);
+            end loop;
+          end $$;
+          drop schema public cascade;
+          create schema public;
+          grant usage on schema public to postgres, anon, authenticated, service_role;
+          grant all on schema public to postgres, service_role;
+          alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
+          alter default privileges in schema public grant all on functions to postgres, anon, authenticated, service_role;
+          alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;
+          SQL
+      - name: "Appliquer le socle dans l'ordre"
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          for f in $(ls supabase/socle/*.sql | sort); do
+            echo "application : $(basename $f)"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -1 -f "$f" || { echo "::error::Échec sur $(basename $f)"; exit 1; }
+          done
+          psql "$DATABASE_URL" -tAc "select count(*) || ' tables dans public' from information_schema.tables where table_schema='public'"
