@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useRouterState } from "@tanstack/react-router";
-import { ArrowRightLeft, CheckCircle2, FileDown, Mail, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowRightLeft,
+  CheckCircle2,
+  FileDown,
+  Mail,
+  Pencil,
+  Plus,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +28,7 @@ import { aday, badge, txt, useArtRefs } from "./ArtisanModule";
 import { DictateButton } from "./VoiceDictation";
 import {
   artDocumentPdf,
+  createCreditNote,
   deleteArt,
   listArt,
   quoteToInvoice,
@@ -29,7 +39,7 @@ import { DOC_STATUSES, docTotal, parseVoiceLines, type ArtRow, type DocLine } fr
 import { eur } from "@/lib/fmt";
 import type { Company } from "@/types/btp";
 
-type Kind = "Devis" | "Facture";
+type Kind = "Devis" | "Facture" | "Avoir";
 type Draft = {
   id?: string;
   kind: Kind;
@@ -47,6 +57,7 @@ type Draft = {
   payment_method: string;
   notes: string;
   terms: string;
+  reason: string;
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const n = (v: unknown) => Number(v ?? 0) || 0;
@@ -66,10 +77,11 @@ const blank = (kind: Kind): Draft => ({
   payment_method: "",
   notes: "",
   terms: "",
+  reason: "",
 });
 const fromRow = (r: ArtRow): Draft => ({
   id: r.id,
-  kind: r.kind === "Facture" ? "Facture" : "Devis",
+  kind: r.kind === "Facture" ? "Facture" : r.kind === "Avoir" ? "Avoir" : "Devis",
   status: String(r.status ?? "Brouillon"),
   ref: String(r.ref ?? ""),
   customer_id: String(r.customer_id ?? ""),
@@ -91,6 +103,7 @@ const fromRow = (r: ArtRow): Draft => ({
   payment_method: String(r.payment_method ?? ""),
   notes: String(r.notes ?? ""),
   terms: String(r.terms ?? ""),
+  reason: String(r.reason ?? ""),
 });
 const PAYMENTS = [
   "Virement",
@@ -109,7 +122,8 @@ export function ArtisanDocuments({ company }: { company: Company }) {
     toInvoice = useServerFn(quoteToInvoice),
     send = useServerFn(sendArtDocumentFn),
     pdf = useServerFn(artDocumentPdf),
-    remove = useServerFn(deleteArt);
+    remove = useServerFn(deleteArt),
+    credit = useServerFn(createCreditNote);
   const qc = useQueryClient();
   const docs = useQuery({
     queryKey: ["art", company.id, "art_documents"],
@@ -173,7 +187,7 @@ export function ArtisanDocuments({ company }: { company: Company }) {
       setBusy("");
     }
   }
-  const locked = Boolean(draft && draft.kind === "Facture" && draft.ref);
+  const locked = Boolean(draft && draft.kind !== "Devis" && draft.ref);
   const total = draft ? docTotal(draft.lines, draft.discount, draft.shipping) : 0;
   const patch = (p: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...p } : d));
   const setLine = (i: number, p: Partial<DocLine>) =>
@@ -204,6 +218,7 @@ export function ArtisanDocuments({ company }: { company: Company }) {
           payment_method: draft.payment_method,
           notes: draft.notes,
           terms: draft.terms,
+          reason: draft.reason,
         },
       });
       setDraft(null);
@@ -236,8 +251,17 @@ export function ArtisanDocuments({ company }: { company: Company }) {
     },
     { key: "issued_on", label: "Date", render: (r) => aday(r.issued_on) },
     { key: "customer", label: "Cliente", render: (r) => custName(r.customer_id) },
-    { key: "total", label: "Total", align: "right", render: (r) => eur(n(r.total_ttc)) },
-    { key: "status", label: "Statut", render: (r) => badge(r.status) },
+    {
+      key: "total",
+      label: "Total",
+      align: "right",
+      render: (r) => eur(r.kind === "Avoir" ? -n(r.total_ttc) : n(r.total_ttc)),
+    },
+    {
+      key: "status",
+      label: "Statut",
+      render: (r) => badge(r.kind === "Avoir" && r.status === "Payée" ? "Remboursé" : r.status),
+    },
     {
       key: "_a",
       label: "",
@@ -248,7 +272,7 @@ export function ArtisanDocuments({ company }: { company: Company }) {
             variant="ghost"
             title="PDF"
             aria-label="Télécharger le PDF"
-            disabled={busy !== "" || (r.kind === "Facture" && !r.ref)}
+            disabled={busy !== "" || (r.kind !== "Devis" && !r.ref)}
             onClick={() => void download(r)}
           >
             <FileDown />
@@ -258,7 +282,7 @@ export function ArtisanDocuments({ company }: { company: Company }) {
             variant="ghost"
             title={r.sent_on ? "Renvoyer par e-mail" : "Envoyer par e-mail"}
             aria-label="Envoyer par e-mail"
-            disabled={busy !== "" || (r.kind === "Facture" && !r.ref)}
+            disabled={busy !== "" || (r.kind !== "Devis" && !r.ref)}
             onClick={() =>
               void run(`mail-${r.id}`, async () => {
                 const x = await send({ data: { companyId: company.id, documentId: r.id } });
@@ -286,6 +310,24 @@ export function ArtisanDocuments({ company }: { company: Company }) {
               <ArrowRightLeft />
             </Button>
           )}
+          {r.kind === "Facture" && r.ref && r.status !== "Annulée" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Faire un avoir (annuler ou rembourser)"
+              aria-label="Faire un avoir"
+              disabled={busy !== ""}
+              onClick={() =>
+                void run(`av-${r.id}`, async () => {
+                  const a = await credit({ data: { companyId: company.id, documentId: r.id } });
+                  setDraft(fromRow(a));
+                  return "Avoir préparé : ajustez le montant si le remboursement est partiel, indiquez le motif, puis « Émettre l'avoir ».";
+                })
+              }
+            >
+              <Undo2 />
+            </Button>
+          )}
           {r.kind === "Facture" && r.status === "Émise" && (
             <Button
               size="sm"
@@ -306,7 +348,7 @@ export function ArtisanDocuments({ company }: { company: Company }) {
           >
             <Pencil />
           </Button>
-          {!(r.kind === "Facture" && r.ref) && (
+          {!(r.kind !== "Devis" && r.ref) && (
             <Button
               size="sm"
               variant="ghost"
@@ -420,11 +462,15 @@ export function ArtisanDocuments({ company }: { company: Company }) {
                   {draft.kind} {draft.ref || "(nouveau)"}
                 </DialogTitle>
                 <DialogDescription>
-                  {locked
-                    ? "Facture émise : son contenu est figé (obligation légale). Vous pouvez encore la marquer payée ou l'annuler."
-                    : draft.kind === "Devis"
-                      ? "Le numéro DEV est donné à l'enregistrement, valable 30 jours par défaut."
-                      : "Le numéro de facture (suite continue avec vos commandes) est donné quand vous cliquez « Émettre la facture »."}
+                  {draft.kind === "Avoir"
+                    ? locked
+                      ? "Avoir émis : contenu figé. Marquez-le « Remboursé » quand l'argent est rendu : il vient alors en moins dans le livre des recettes et l'URSSAF."
+                      : "L'avoir annule tout ou partie d'une facture émise (la facture, elle, ne change jamais). Le numéro AV est donné à l'émission."
+                    : locked
+                      ? "Facture émise : son contenu est figé (obligation légale). Vous pouvez encore la marquer payée ou l'annuler."
+                      : draft.kind === "Devis"
+                        ? "Le numéro DEV est donné à l'enregistrement, valable 30 jours par défaut."
+                        : "Le numéro de facture (suite continue avec vos commandes) est donné quand vous cliquez « Émettre la facture »."}
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 sm:grid-cols-3">
@@ -663,7 +709,9 @@ export function ArtisanDocuments({ company }: { company: Company }) {
                   draft.status === "Payée" && (
                     <>
                       <div className="space-y-1">
-                        <Label htmlFor="doc-paid">Payée le</Label>
+                        <Label htmlFor="doc-paid">
+                          {draft.kind === "Avoir" ? "Remboursé le" : "Payée le"}
+                        </Label>
                         <Input
                           id="doc-paid"
                           type="date"
@@ -691,6 +739,18 @@ export function ArtisanDocuments({ company }: { company: Company }) {
                   )
                 )}
               </div>
+              {draft.kind === "Avoir" && (
+                <div className="space-y-1">
+                  <Label htmlFor="doc-reason">Motif de l'avoir</Label>
+                  <Input
+                    id="doc-reason"
+                    disabled={locked}
+                    placeholder="Ex. : bougie arrivée cassée, commande annulée"
+                    value={draft.reason}
+                    onChange={(e) => patch({ reason: e.target.value })}
+                  />
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="doc-notes">Note pour la cliente</Label>

@@ -127,6 +127,7 @@ const settingsSchema = company.extend({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
   auto_invoice: z.boolean(),
+  auto_reminders: z.boolean(),
   morning_summary: z.boolean(),
   notify_email: z.string().max(200),
   payment_provider: z.string().max(100),
@@ -294,7 +295,8 @@ export const saveArtDocument = createServerFn({ method: "POST" })
     company
       .extend({
         id: z.string().uuid().optional(),
-        kind: z.enum(["Devis", "Facture"]),
+        kind: z.enum(["Devis", "Facture", "Avoir"]),
+        reason: z.string().max(300).optional(),
         status: z.enum(["Brouillon", "Envoyé", "Accepté", "Refusé", "Émise", "Payée", "Annulée"]),
         customer_id: z.string().uuid().nullable(),
         quote_request_id: z.string().uuid().nullable().optional(),
@@ -504,4 +506,68 @@ export const generateArtLabels = createServerFn({ method: "POST" })
     }
     const noSds = toAdd.filter((x) => !x.sds_id).length;
     return { added: toAdd.length, lots, noSds };
+  });
+
+/** Avoir sur une facture émise (facture libre ou facture de commande) : brouillon pré-rempli, total = reste à rembourser. */
+export const createCreditNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) =>
+    company
+      .extend({ documentId: z.string().uuid().optional(), orderId: z.string().uuid().optional() })
+      .refine((x) => Boolean(x.documentId) !== Boolean(x.orderId), "Une facture à la fois.")
+      .parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    let ref = "",
+      customer: string | null = null,
+      lines: { label: string; qty: number; unit_price: number }[] = [],
+      discount = 0,
+      shipping = 0;
+    if (data.documentId) {
+      const { data: f } = await s.from("art_documents").select("*").eq("company_id", data.companyId).eq("id", data.documentId).single();
+      if (!f || f.kind !== "Facture" || !f.ref) throw new Error("Facture émise introuvable.");
+      ref = String(f.ref);
+      customer = (f.customer_id as string | null) ?? null;
+      lines = (f.lines as typeof lines) ?? [];
+      discount = Number(f.discount ?? 0);
+      shipping = Number(f.shipping ?? 0);
+    } else {
+      const { data: o } = await s.from("art_orders").select("*").eq("company_id", data.companyId).eq("id", data.orderId).single();
+      if (!o || !o.invoice_number) throw new Error("Cette commande n'a pas encore de facture.");
+      ref = String(o.invoice_number);
+      customer = (o.customer_id as string | null) ?? null;
+      lines = [{ label: `Annulation de la facture ${ref} (commande ${String(o.ref)})`, qty: 1, unit_price: Number(o.total_ttc ?? 0) }];
+    }
+    const prev = await s
+      .from("art_documents")
+      .select("total_ttc")
+      .eq("company_id", data.companyId)
+      .eq("kind", "Avoir")
+      .neq("status", "Annulée")
+      .eq(data.documentId ? "source_document_id" : "source_order_id", data.documentId ?? data.orderId);
+    const used = ((prev.data ?? []) as { total_ttc: number }[]).reduce((a, r) => a + Number(r.total_ttc ?? 0), 0);
+    if (used > 0) {
+      const left = Math.max(0, Math.round((lines.reduce((a, l) => a + l.qty * l.unit_price, 0) - discount + shipping - used) * 100) / 100);
+      if (left <= 0) throw new Error(`La facture ${ref} est déjà entièrement remboursée par avoir.`);
+      lines = [{ label: `Remboursement sur la facture ${ref}`, qty: 1, unit_price: left }];
+      discount = 0;
+      shipping = 0;
+    }
+    const { data: out, error } = await s
+      .from("art_documents")
+      .insert({
+        company_id: data.companyId,
+        kind: "Avoir",
+        status: "Brouillon",
+        customer_id: customer,
+        ...(data.documentId ? { source_document_id: data.documentId } : { source_order_id: data.orderId }),
+        lines,
+        discount,
+        shipping,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(friendlyArtError(error));
+    return out as ArtRow;
   });

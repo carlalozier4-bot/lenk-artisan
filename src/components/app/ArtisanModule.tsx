@@ -16,6 +16,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ import { DictateButton } from "./VoiceDictation";
 import {
   artOrderPaymentLink,
   convertReservation,
+  createCreditNote,
   createQuoteFromRequest,
   deleteArt,
   generateArtLabels,
@@ -1230,7 +1232,8 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
     convert = useServerFn(convertReservation),
     quoteFrom = useServerFn(createQuoteFromRequest),
     payLink = useServerFn(artOrderPaymentLink),
-    genLabels = useServerFn(generateArtLabels);
+    genLabels = useServerFn(generateArtLabels),
+    creditNote = useServerFn(createCreditNote);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const main = useQuery({
@@ -1433,6 +1436,24 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
               <Mail className={working === `mail-${r.id}` ? "animate-pulse" : ""} />
             </Button>
           </>
+        )}
+        {def.table === "art_orders" && r.invoice_number && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Faire un avoir (annulation ou remboursement)"
+            aria-label="Faire un avoir"
+            disabled={working !== ""}
+            onClick={() =>
+              void run(`av-${r.id}`, async () => {
+                const d = await creditNote({ data: { companyId: company.id, orderId: r.id } });
+                void navigate({ to: "/devis-factures", search: { doc: d.id } as never });
+                return "Avoir préparé dans Devis & factures : vérifiez le montant puis émettez-le.";
+              })
+            }
+          >
+            <Undo2 />
+          </Button>
         )}
         {def.table === "art_orders" && r.payment_status !== "Payé" && num(r.total_ttc) > 0 && (
           <Button

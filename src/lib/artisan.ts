@@ -109,6 +109,7 @@ export type ArtKey =
   | "amount"
   | "amount_ttc"
   | "auto_invoice"
+  | "auto_reminders"
   | "available"
   | "batch_id"
   | "black_smoke"
@@ -290,6 +291,8 @@ export type ArtKey =
   | "mold_volume_ml"
   | "mold"
   | "weight_g"
+  | "last_reminder_on"
+  | "reminder_count"
   | "wick"
   | "wished_on";
 export type ArtRow = { id: string } & Partial<Record<ArtKey, ArtCell>>;
@@ -450,9 +453,10 @@ export const TEST_DECISIONS = [
   "Changer de parfum ou de dosage",
   "Refaire un essai",
 ] as const;
-export const DOC_STATUSES: Record<"Devis" | "Facture", readonly string[]> = {
+export const DOC_STATUSES: Record<"Devis" | "Facture" | "Avoir", readonly string[]> = {
   Devis: ["Brouillon", "Envoyé", "Accepté", "Refusé", "Annulée"],
   Facture: ["Brouillon", "Émise", "Payée", "Annulée"],
+  Avoir: ["Brouillon", "Émise", "Payée", "Annulée"],
 };
 export type DocLine = { label: string; qty: number; unit_price: number };
 /** Total TTC d'un devis ou d'une facture (même calcul que la base). */
@@ -987,6 +991,7 @@ export type ArtSettings = {
   opening_balance: number | null;
   opening_balance_on: string | null;
   auto_invoice: boolean;
+  auto_reminders: boolean;
   morning_summary: boolean;
   notify_email: string;
   payment_provider: string;
@@ -1019,6 +1024,7 @@ export const DEFAULT_ART_SETTINGS: ArtSettings = {
   opening_balance: null,
   opening_balance_on: null,
   auto_invoice: false,
+  auto_reminders: true,
   morning_summary: false,
   notify_email: "",
   payment_provider: "",

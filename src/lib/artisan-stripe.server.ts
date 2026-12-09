@@ -89,6 +89,7 @@ export async function reservationCheckout(
   reservationId: string,
   origin: string,
   slug: string,
+  site?: string,
 ): Promise<string | null> {
   const account = await stripeReady(db, companyId);
   if (!account) return null;
@@ -141,8 +142,8 @@ export async function reservationCheckout(
     email: String(r.email ?? ""),
     items,
     metadata: { kind: "art_reservation", company_id: companyId, reservation_id: reservationId },
-    successUrl: `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=1`,
-    cancelUrl: `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=0`,
+    successUrl: site ? `${site}/merci.html?paye=1` : `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=1`,
+    cancelUrl: site ? `${site}/?paye=0` : `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=0`,
   });
   await db
     .from("art_reservations")

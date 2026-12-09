@@ -210,7 +210,7 @@ export async function sendArtDocument(db: ArtDb, companyId: string, documentId: 
   const { data: doc, error } = await db.from("art_documents").select("*").eq("company_id", companyId).eq("id", documentId).single();
   if (error || !doc) throw new Error("Document introuvable.");
   const dd = doc as ArtRow;
-  if (dd.kind === "Facture" && !dd.ref) throw new Error("Émettez d'abord la facture.");
+  if (dd.kind !== "Devis" && !dd.ref) throw new Error(dd.kind === "Avoir" ? "Émettez d'abord l'avoir." : "Émettez d'abord la facture.");
   const [settings, company, customer] = await Promise.all([
     readArtSettings(db, companyId),
     companyOf(db, companyId),
@@ -223,13 +223,14 @@ export async function sendArtDocument(db: ArtDb, companyId: string, documentId: 
   const bytes = await buildArtDocumentPdf({ company: { ...company, owner_name: company.sender_name ?? "" }, settings, doc: dd, customer: c ?? undefined });
   const marque = settings.trade_name || company.name;
   const quote = dd.kind === "Devis";
+  const credit = dd.kind === "Avoir";
   await sendEmail({
     to: email,
     fromName: marque,
     replyTo: company.reply_to_email || company.email || undefined,
-    subject: `${marque} · ${quote ? "votre devis" : "votre facture"} ${String(dd.ref)}`,
-    text: `Bonjour ${String(c?.first_name ?? "")},\n\n${quote ? `Voici votre devis ${String(dd.ref)}, valable jusqu'au ${frDate(dd.valid_until)}. Pour l'accepter, répondez simplement à cet e-mail.` : `Voici votre facture ${String(dd.ref)}.`}\nLe document est en pièce jointe.\n\nÀ très vite,\n${marque}`,
-    attachments: [{ filename: `${quote ? "Devis" : "Facture"} ${String(dd.ref)}.pdf`, content: Buffer.from(bytes).toString("base64") }],
+    subject: `${marque} · ${quote ? "votre devis" : credit ? "votre avoir" : "votre facture"} ${String(dd.ref)}`,
+    text: `Bonjour ${String(c?.first_name ?? "")},\n\n${quote ? `Voici votre devis ${String(dd.ref)}, valable jusqu'au ${frDate(dd.valid_until)}. Pour l'accepter, répondez simplement à cet e-mail.` : credit ? `Voici votre avoir ${String(dd.ref)} (${String(dd.notes ?? "")}).` : `Voici votre facture ${String(dd.ref)}.`}\nLe document est en pièce jointe.\n\nÀ très vite,\n${marque}`,
+    attachments: [{ filename: `${quote ? "Devis" : credit ? "Avoir" : "Facture"} ${String(dd.ref)}.pdf`, content: Buffer.from(bytes).toString("base64") }],
   });
   await db.from("art_documents").update({ sent_on: new Date().toISOString().slice(0, 10), ...(quote && dd.status === "Brouillon" ? { status: "Envoyé" } : {}) }).eq("company_id", companyId).eq("id", documentId);
   return { ref: String(dd.ref), email };
@@ -248,4 +249,60 @@ export async function artDocumentPdfBytes(db: ArtDb, companyId: string, document
   const { buildArtDocumentPdf } = await import("@/lib/artisan-pdf");
   const bytes = await buildArtDocumentPdf({ company: { ...company, owner_name: company.sender_name ?? "" }, settings, doc: dd, customer: (customer as { data: ArtRow | null }).data ?? undefined });
   return { name: `${String(dd.kind)} ${String(dd.ref || "brouillon")}.pdf`, base64: Buffer.from(bytes).toString("base64") };
+}
+
+/**
+ * Relances automatiques (tous les matins) : devis « Envoyé » sans réponse après N jours (7 par défaut),
+ * factures « Émise » non payées après N jours (15 par défaut). Deux relances au plus, espacées du même délai.
+ */
+export async function sendArtReminders(db: ArtDb, companyId: string): Promise<number> {
+  const { data: st } = await db
+    .from("art_settings")
+    .select("auto_reminders,quote_reminder_days,invoice_reminder_days")
+    .eq("company_id", companyId)
+    .maybeSingle();
+  const cfg = (st ?? {}) as { auto_reminders?: boolean; quote_reminder_days?: number; invoice_reminder_days?: number };
+  if (cfg.auto_reminders === false) return 0;
+  const today = new Date();
+  const ago = (days: number) => new Date(today.getTime() - days * 864e5).toISOString().slice(0, 10);
+  const { data: docs } = await db
+    .from("art_documents")
+    .select("*")
+    .eq("company_id", companyId)
+    .in("status", ["Envoyé", "Émise"])
+    .lt("reminder_count", 2)
+    .limit(200);
+  const [settings, company] = await Promise.all([readArtSettings(db, companyId), companyOf(db, companyId)]);
+  const marque = settings.trade_name || company.name;
+  let sent = 0;
+  for (const d of (docs ?? []) as ArtRow[]) {
+    const quote = d.kind === "Devis" && d.status === "Envoyé";
+    const invoice = d.kind === "Facture" && d.status === "Émise";
+    if (!quote && !invoice) continue;
+    const days = quote ? Number(cfg.quote_reminder_days ?? 7) : Number(cfg.invoice_reminder_days ?? 15);
+    const since = String(d.last_reminder_on ?? d.sent_on ?? d.issued_on ?? "");
+    if (!since || since > ago(days)) continue;
+    if (quote && d.valid_until && String(d.valid_until) < today.toISOString().slice(0, 10)) continue;
+    const { data: c } = d.customer_id
+      ? await db.from("art_customers").select("first_name,email").eq("id", d.customer_id).maybeSingle()
+      : { data: null };
+    const email = String((c as { email?: string } | null)?.email ?? "");
+    if (!email.includes("@")) continue;
+    const prenom = String((c as { first_name?: string } | null)?.first_name ?? "");
+    await sendEmail({
+      to: email,
+      fromName: marque,
+      replyTo: company.reply_to_email || company.email || undefined,
+      subject: quote ? `${marque} · votre devis ${String(d.ref)}` : `${marque} · rappel : facture ${String(d.ref)}`,
+      text: quote
+        ? `Bonjour ${prenom},\n\nJe reviens vers vous au sujet du devis ${String(d.ref)} (${eur(Number(d.total_ttc ?? 0))}), valable jusqu'au ${frDate(d.valid_until)}.\nAvez-vous pu le regarder ? Je peux l'ajuster si besoin : répondez simplement à cet e-mail.\n\nÀ très vite,\n${marque}`
+        : `Bonjour ${prenom},\n\nPetit rappel : la facture ${String(d.ref)} du ${frDate(d.issued_on)} (${eur(Number(d.total_ttc ?? 0))}) n'est pas encore réglée.\nSi c'est déjà fait, merci de ne pas tenir compte de ce message.\n\nBelle journée,\n${marque}`,
+    });
+    await db
+      .from("art_documents")
+      .update({ reminder_count: Number(d.reminder_count ?? 0) + 1, last_reminder_on: today.toISOString().slice(0, 10) })
+      .eq("id", d.id);
+    sent++;
+  }
+  return sent;
 }

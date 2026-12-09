@@ -14,6 +14,13 @@ const CORS = {
   "Cache-Control": "no-store",
 };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
+/** Compatibilité avec le site (ancien script Apps Script) : « stock » = { clé du produit : nombre restant }. */
+const stockMap = (produits: unknown) =>
+  Array.isArray(produits)
+    ? Object.fromEntries(
+        (produits as { cle: string; stock: number }[]).map((x) => [x.cle, Number(x.stock ?? 0)]),
+      )
+    : undefined;
 const slugOf = (request: Request) =>
   (new URL(request.url).searchParams.get("b") ?? "").trim().toLowerCase();
 
@@ -27,7 +34,12 @@ async function get(request: Request) {
   if (!/^[a-z0-9-]{3,60}$/.test(slug)) return json({ ok: false, raison: "boutique" }, 404);
   const { data, error } = await (await db()).rpc("art_public_catalog", { p_slug: slug });
   if (error) return json({ ok: false, raison: "erreur" }, 500);
-  return data ? json(data) : json({ ok: false, raison: "boutique" }, 404);
+  return data
+    ? json({
+        ...(data as Record<string, unknown>),
+        stock: stockMap((data as { produits?: unknown }).produits),
+      })
+    : json({ ok: false, raison: "boutique" }, 404);
 }
 
 async function post(request: Request) {
@@ -76,13 +88,25 @@ async function post(request: Request) {
       const companyId = (row.data as { company_id?: string } | null)?.company_id;
       if (companyId) {
         const { reservationCheckout } = await import("@/lib/artisan-stripe.server");
-        paiement = await reservationCheckout(s as never, companyId, res.id, new URL(request.url).origin, slug);
+        // Retour sur le site d'où vient la cliente (ex. son site vitrine), sinon sur le formulaire LENK.
+        const self = new URL(request.url).origin;
+        const from = request.headers.get("origin") ?? "";
+        const site = /^https:\/\/[a-z0-9.-]+$/i.test(from) && from !== self ? from : undefined;
+        paiement = await reservationCheckout(s as never, companyId, res.id, self, slug, site);
       }
     } catch (e) {
       console.error("[boutique] paiement Stripe indisponible", e);
     }
   }
-  return json({ ...res, ...(paiement ? { paiement } : {}) }, res.ok ? 200 : 409);
+  const out = res as Record<string, unknown>;
+  return json(
+    {
+      ...out,
+      ...("stock" in out ? { stock: stockMap(out["stock"]) } : {}),
+      ...(paiement ? { paiement } : {}),
+    },
+    res.ok ? 200 : 409,
+  );
 }
 
 export const Route = createFileRoute("/api/boutique")({

@@ -201,7 +201,8 @@ export async function buildArtDocumentPdf(input: {
     }
   };
   text(set.trade_name || company.name, M, 18, bold, SAGE);
-  right(isQuote ? "DEVIS" : "FACTURE", W - M, 16, bold);
+  const isCredit = doc.kind === "Avoir";
+  right(isQuote ? "DEVIS" : isCredit ? "AVOIR" : "FACTURE", W - M, 16, bold);
   y -= 15;
   if (set.tagline) text(set.tagline, M, 8, italic, MUTED);
   right(`N° ${s(doc.ref) || "brouillon"}`, W - M, 10, bold);
@@ -252,10 +253,12 @@ export async function buildArtDocumentPdf(input: {
   if (n(doc.discount)) line("Remise", -n(doc.discount));
   if (n(doc.shipping)) line("Frais de port", n(doc.shipping));
   page.drawLine({ start: { x: cQty - 60, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 0.8, color: LINE });
-  line("Total TTC", n(doc.total_ttc), true);
+  line(isCredit ? "Total de l'avoir TTC" : "Total TTC", n(doc.total_ttc), true);
   if (isQuote && n(doc.deposit_pct) > 0) line(`Acompte à la commande (${n(doc.deposit_pct)} %)`, Math.round(n(doc.total_ttc) * n(doc.deposit_pct)) / 100);
-  if (!isQuote && doc.status === "Payée") { text(`Payée le ${d(doc.paid_on)}${doc.payment_method ? ` · ${s(doc.payment_method)}` : ""}`, cQty - 60, 8, font, MUTED); y -= 14; }
+  if (isCredit && doc.status === "Payée") { text(`Remboursé le ${d(doc.paid_on)}${doc.payment_method ? ` · ${s(doc.payment_method)}` : ""}`, cQty - 60, 8, font, MUTED); y -= 14; }
+  if (!isQuote && !isCredit && doc.status === "Payée") { text(`Payée le ${d(doc.paid_on)}${doc.payment_method ? ` · ${s(doc.payment_method)}` : ""}`, cQty - 60, 8, font, MUTED); y -= 14; }
   y -= 20;
+  if (isCredit) { para(`${s(doc.notes)}${doc.reason ? ` · Motif : ${s(doc.reason)}` : ""}`, 9, INK); y -= 4; }
   para(set.vat_mention || "TVA non applicable, art. 293 B du CGI");
   if (doc.terms) { y -= 4; para(s(doc.terms)); }
   if (isQuote) { y -= 4; para("Pour accepter ce devis : retournez-le daté et signé avec la mention « Bon pour accord », ou répondez simplement à l'e-mail."); }

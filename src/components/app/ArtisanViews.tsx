@@ -888,7 +888,7 @@ export function ArtisanSettingsPanel({ company }: { company: Company }) {
     </div>
   );
   const check = (
-    k: "acre" | "vl" | "auto_invoice" | "morning_summary" | "public_enabled",
+    k: "acre" | "vl" | "auto_invoice" | "auto_reminders" | "morning_summary" | "public_enabled",
     label: string,
     hint = "",
   ) => (
@@ -1000,6 +1000,11 @@ export function ArtisanSettingsPanel({ company }: { company: Company }) {
               "auto_invoice",
               "Envoyer la facture toute seule dès qu'une commande passe en « Payé »",
               "PDF en pièce jointe, à l'e-mail de la cliente",
+            )}
+            {check(
+              "auto_reminders",
+              "Relancer tout seul les devis sans réponse (7 jours) et les factures non payées (15 jours)",
+              "Un e-mail poli à la cliente, deux relances au plus",
             )}
             {check(
               "morning_summary",
