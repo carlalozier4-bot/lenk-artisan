@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -33,6 +34,46 @@ export const Route = createFileRoute("/")({
     ),
   component: Landing,
 });
+
+/* Photos libres de droits (licence Unsplash), servies par le CDN Unsplash. */
+const PHOTO = (id: string, w = 1400) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
+/** Photo avec repli : si l'image ne se charge pas, un fond doux la remplace, jamais d'icône cassée. */
+function Photo({
+  id,
+  w,
+  alt,
+  className,
+  eager,
+}: {
+  id: string;
+  w: number;
+  alt: string;
+  className: string;
+  eager?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className={`${className} bg-gradient-to-br from-muted to-accent`}
+      />
+    );
+  return (
+    <img
+      src={PHOTO(id, w)}
+      srcSet={`${PHOTO(id, Math.round(w / 2))} ${Math.round(w / 2)}w, ${PHOTO(id, w)} ${w}w`}
+      sizes="(min-width: 768px) 50vw, 100vw"
+      alt={alt}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={`${className} object-cover`}
+    />
+  );
+}
 
 const FEATURES = [
   {
@@ -106,33 +147,51 @@ function Landing() {
     <div className="public-site min-h-screen">
       <PublicHeader />
       <main>
-        <section className="mx-auto max-w-6xl px-5 pb-16 pt-14 md:pt-20">
-          <span className="section-kicker">LENK OS · ARTISANS & CRÉATEURS</span>
-          <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight md:text-5xl">
-            Vous créez de vos mains.
-            <br />
-            Le logiciel s'occupe du reste.
-          </h1>
-          <p className="mt-5 max-w-2xl text-base text-muted-foreground md:text-lg">
-            Commandes, précommandes de votre site, fabrication, stock de matières, coût de revient,
-            factures, livre des recettes et URSSAF : tout ce que vous teniez dans des tableurs, au
-            même endroit, et à jour tout seul.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg">
-              <Link to="/auth" search={{ mode: "signup" }}>
-                Créer mon atelier <ArrowRight />
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link to="/app" search={{ demo: true }}>
-                Voir la démo
-              </Link>
-            </Button>
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-14 md:grid-cols-2 md:pt-20">
+          <div>
+            <span className="section-kicker">LENK OS · ARTISANS & CRÉATEURS</span>
+            <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight md:text-5xl">
+              Vous créez de vos mains.
+              <br />
+              Le logiciel s'occupe du reste.
+            </h1>
+            <p className="mt-5 max-w-2xl text-base text-muted-foreground md:text-lg">
+              Commandes, précommandes de votre site, fabrication, stock de matières, coût de
+              revient, factures, livre des recettes et URSSAF : tout ce que vous teniez dans des
+              tableurs, au même endroit, et à jour tout seul.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button asChild size="lg">
+                <Link to="/auth" search={{ mode: "signup" }}>
+                  Créer mon atelier <ArrowRight />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <Link to="/app" search={{ demo: true }}>
+                  Voir la démo
+                </Link>
+              </Button>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Fonctionne sur ordinateur, tablette et téléphone.
+            </p>
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            Fonctionne sur ordinateur, tablette et téléphone.
-          </p>
+          <Photo
+            id="photo-1712148272589-b1e99437a7a0"
+            w={1200}
+            eager
+            alt="Bougie artisanale allumée sur une table, à côté d'un vase"
+            className="aspect-[4/5] w-full rounded-2xl shadow-lg"
+          />
+        </section>
+
+        <section aria-hidden="true" className="mx-auto max-w-6xl px-5">
+          <Photo
+            id="photo-1624479163091-3c000402218d"
+            w={1800}
+            alt=""
+            className="h-56 w-full rounded-2xl md:h-72"
+          />
         </section>
 
         <section id="fonctionnalites" className="mx-auto max-w-6xl px-5 py-16">
@@ -151,33 +210,52 @@ function Landing() {
           </div>
         </section>
 
-        <section id="metiers" className="mx-auto max-w-6xl px-5 py-16">
-          <span className="section-kicker">POUR QUI</span>
-          <h2 className="mt-3 text-3xl font-semibold">Un outil qui parle votre métier.</h2>
-          <p className="mt-3 max-w-2xl text-muted-foreground">
-            Vous indiquez vos activités à l'inscription : le menu et les rappels réglementaires
-            s'adaptent.
-          </p>
-          <ul className="mt-8 flex flex-wrap gap-2">
-            {TRADES.map((t) => (
-              <li key={t.key} className="rounded-full border px-4 py-2 text-sm">
-                {t.label}
-              </li>
-            ))}
-          </ul>
+        <section
+          id="metiers"
+          className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-[1fr_1.2fr]"
+        >
+          <Photo
+            id="photo-1519233181562-35b0b8bb2b1d"
+            w={1000}
+            alt="Mains d'une céramiste façonnant un bol sur un tour de potier"
+            className="aspect-square w-full rounded-2xl"
+          />
+          <div>
+            <span className="section-kicker">POUR QUI</span>
+            <h2 className="mt-3 text-3xl font-semibold">Un outil qui parle votre métier.</h2>
+            <p className="mt-3 max-w-2xl text-muted-foreground">
+              Vous indiquez vos activités à l'inscription : le menu et les rappels réglementaires
+              s'adaptent.
+            </p>
+            <ul className="mt-8 flex flex-wrap gap-2">
+              {TRADES.map((t) => (
+                <li key={t.key} className="rounded-full border px-4 py-2 text-sm">
+                  {t.label}
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         <section id="boutique" className="mx-auto max-w-6xl px-5 py-16">
-          <div className="rounded-2xl border bg-card p-8 md:p-10">
-            <Sparkles className="h-6 w-6 text-primary" aria-hidden="true" />
-            <h2 className="mt-4 text-2xl font-semibold">
-              Votre site et votre logiciel se parlent.
-            </h2>
-            <p className="mt-3 max-w-2xl text-muted-foreground">
-              Le stock affiché sur votre site est toujours juste. Chaque précommande, inscription en
-              liste d'attente ou demande de devis arrive dans LENK OS, et vous êtes prévenue par
-              e-mail. Une précommande devient une commande en un clic.
-            </p>
+          <div className="grid items-center gap-8 overflow-hidden rounded-2xl border bg-card md:grid-cols-2">
+            <Photo
+              id="photo-1575833949203-ade5a03eb82c"
+              w={1000}
+              alt="Bougies artisanales et leur boîte cadeau prêtes à être envoyées"
+              className="h-full min-h-64 w-full"
+            />
+            <div className="p-8 md:p-10">
+              <Sparkles className="h-6 w-6 text-primary" aria-hidden="true" />
+              <h2 className="mt-4 text-2xl font-semibold">
+                Votre site et votre logiciel se parlent.
+              </h2>
+              <p className="mt-3 max-w-2xl text-muted-foreground">
+                Le stock affiché sur votre site est toujours juste. Chaque précommande, inscription
+                en liste d'attente ou demande de devis arrive dans LENK OS, et vous êtes prévenue
+                par e-mail. Une précommande devient une commande en un clic.
+              </p>
+            </div>
           </div>
         </section>
 
@@ -195,6 +273,12 @@ function Landing() {
         </section>
 
         <section className="mx-auto max-w-6xl px-5 pb-20 pt-6 text-center">
+          <Photo
+            id="photo-1763888476830-75c71621c0bc"
+            w={1600}
+            alt="Collection de bougies piliers faites main"
+            className="mb-10 h-48 w-full rounded-2xl md:h-64"
+          />
           <BookOpen className="mx-auto h-7 w-7 text-primary" aria-hidden="true" />
           <h2 className="mt-4 text-3xl font-semibold">Reprenez la main sur votre atelier.</h2>
           <p className="mt-3 text-muted-foreground">
