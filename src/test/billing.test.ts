@@ -7,65 +7,53 @@ const sign = (payload: string, secret: string, t: number) => `t=${t},v1=${create
 const ev = (type: string, object: Record<string, unknown>) => ({ type, created: 1_800_000_000, data: { object } });
 
 describe("offres", () => {
-  it("prix TTC en centimes, conformes à la page tarifs", () => {
-    expect(PLANS.autonome).toMatchObject({ upfront: 72000, monthly: 3700, commitmentMonths: 24 });
-    expect(PLANS.visio).toMatchObject({ upfront: 102000, monthly: 3700, commitmentMonths: 24 });
-    expect(PLANS.delegation).toMatchObject({ monthly: 14500, setupAddon: 27000 });
+  it("prix TTC en centimes, conformes à la page tarifs (grille douce Artisans)", () => {
+    expect(PLANS.autonome).toMatchObject({ upfront: 29000, monthly: 2900, commitmentMonths: 24 });
+    expect(PLANS.visio).toMatchObject({ upfront: 49000, monthly: 2900, commitmentMonths: 24 });
+    expect(PLANS.delegation).toMatchObject({ monthly: 5900, setupAddon: 24000 });
     expect(PLANS.delegation.commitmentMonths).toBeUndefined();
-    // 3 fois sans frais : les mensualités reconstituent exactement la licence.
-    for (const p of [PLANS.autonome, PLANS.visio]) { expect(canSplit(p)).toBe(true); expect(installmentAmount(p) * 3).toBe(p.upfront); }
+    // 3 fois sans frais : mensualités arrondies au centime inférieur, jamais plus que la licence.
+    for (const p of [PLANS.autonome, PLANS.visio, PLANS_SOLO.autonome, PLANS_SOLO.visio]) {
+      expect(canSplit(p)).toBe(true);
+      expect(installmentAmount(p) * 3).toBeLessThanOrEqual(p.upfront!);
+      expect(p.upfront! - installmentAmount(p) * 3).toBeLessThan(3);
+    }
     expect(canSplit(PLANS.delegation)).toBe(false);
-    expect(firstCharge(PLANS.autonome, "x3", false)).toBe(24000 + 6700);
-    expect(firstCharge(PLANS.visio, "full", false)).toBe(102000 + 6700);
-    expect(firstCharge(PLANS.delegation, "full", true)).toBe(14500 + 27000);
+    expect(firstCharge(PLANS.autonome, "x3", false)).toBe(9666 + 2900);
+    expect(firstCharge(PLANS.visio, "full", false)).toBe(49000 + 2900);
+    expect(firstCharge(PLANS.delegation, "full", true)).toBe(5900 + 24000);
   });
-  it("frais dégressifs : 67 € x4, 57 € x4, 47 € x4, puis 37 €", () => {
-    const m = (n: number) => monthlyAt(PLANS.autonome, n);
-    expect([m(1), m(4), m(5), m(8), m(9), m(12), m(13), m(40)]).toEqual([6700, 6700, 5700, 5700, 4700, 4700, 3700, 3700]);
-    expect(feesOver(PLANS.autonome, 12)).toBe(4 * 6700 + 4 * 5700 + 4 * 4700);
-    expect(monthlyAt(PLANS.delegation, 1)).toBe(14500);
-    expect(firstYearCost(PLANS.autonome)).toBe(72000 + 4 * 6700 + 4 * 5700 + 4 * 4700);
+  it("frais fixes, sans paliers", () => {
+    expect([1, 5, 13, 40].map((m) => monthlyAt(PLANS.autonome, m))).toEqual([2900, 2900, 2900, 2900]);
+    expect(feesOver(PLANS.autonome, 12)).toBe(12 * 2900);
+    expect(firstYearCost(PLANS.autonome)).toBe(29000 + 12 * 2900);
   });
-  it("cohérence : Essentiel < Accompagné < Abonnement sur 12 mois", () => {
-    const y = (k: "autonome" | "visio" | "delegation") => firstYearCost(PLANS[k]);
+  it("cohérence : Essentiel < Accompagné < Abonnement sur la durée d'engagement (24 mois)", () => {
+    const y = (k: "autonome" | "visio" | "delegation") => (PLANS[k].upfront ?? 0) + 24 * PLANS[k].monthly;
     expect(y("autonome")).toBeLessThan(y("visio"));
     expect(y("visio")).toBeLessThan(y("delegation"));
   });
-  it("grille Solo (EI / micro sans salarié) : moins chère et cohérente", () => {
+  it("grille Solo (micro / EI sans salarié) : moins chère et cohérente", () => {
     for (const k of ["autonome", "visio", "delegation"] as const) expect(firstYearCost(PLANS_SOLO[k])).toBeLessThan(firstYearCost(PLANS[k]));
+    expect(PLANS_SOLO.autonome).toMatchObject({ upfront: 19000, monthly: 1900 });
+    expect(PLANS_SOLO.visio).toMatchObject({ upfront: 34000, monthly: 1900 });
+    expect(PLANS_SOLO.delegation).toMatchObject({ monthly: 3900, setupAddon: 15000 });
     expect(firstYearCost(PLANS_SOLO.autonome)).toBeLessThan(firstYearCost(PLANS_SOLO.visio));
-    expect(firstYearCost(PLANS_SOLO.visio)).toBeLessThan(firstYearCost(PLANS_SOLO.delegation));
-    for (const p of [PLANS_SOLO.autonome, PLANS_SOLO.visio]) expect(canSplit(p)).toBe(true);
-    expect([1, 5, 9, 13].map((m) => monthlyAt(PLANS_SOLO.autonome, m))).toEqual([3700, 3200, 2700, 2200]);
     expect(plansFor("solo")).toBe(PLANS_SOLO);
     expect(plansFor(undefined)).toBe(PLANS);
   });
-  it("paliers société selon le nombre de véhicules en stock : Solo < 1-20 < 21-50 < 51+, sur chaque offre", () => {
-    for (const k of ["autonome", "visio", "delegation"] as const) {
-      const y = [PLANS_SOLO, PLANS_S, PLANS, PLANS_L].map((g) => firstYearCost(g[k]));
-      expect([...y].sort((a, b) => a - b)).toEqual(y);
-      expect(new Set(y).size).toBe(4);
-    }
-    for (const g of [PLANS_S, PLANS_L]) {
-      for (const p of [g.autonome, g.visio]) expect(canSplit(p)).toBe(true);
-      expect(firstYearCost(g.autonome)).toBeLessThan(firstYearCost(g.visio));
-      expect(firstYearCost(g.visio)).toBeLessThan(firstYearCost(g.delegation));
-    }
-    expect([1, 5, 9, 13].map((m) => monthlyAt(PLANS_S.autonome, m))).toEqual([5700, 4700, 3700, 3200]);
-    expect([1, 5, 9, 13].map((m) => monthlyAt(PLANS_L.autonome, m))).toEqual([9500, 8500, 7500, 6500]);
-    expect(PLANS.autonome.upfront).toBe(72_000); // grille 21 à 50
-  });
-  it("palier choisi selon le nombre de véhicules en stock", () => {
-    expect([1, 20, 21, 35, 50, 51, 120].map(profileForUnits)).toEqual(["societe_s", "societe_s", "societe", "societe", "societe", "societe_l", "societe_l"]);
-    expect(plansFor("societe_s")).toBe(PLANS_S);
-    expect(plansFor("societe_l")).toBe(PLANS_L);
+  it("une seule taille d'atelier : tous les profils société ont le même tarif", () => {
+    expect([1, 50, 500].map(profileForUnits)).toEqual(["societe", "societe", "societe"]);
+    expect(plansFor("societe_s")).toBe(PLANS);
+    expect(plansFor("societe_l")).toBe(PLANS);
+    expect(PLANS_S).toBe(PLANS);
+    expect(PLANS_L).toBe(PLANS);
     expect(isProfile("societe_l")).toBe(true);
     expect(isProfile("grand")).toBe(false);
   });
-  it("le palier voyage jusqu'au webhook (métadonnées) et inconnu = grille 21 à 50", () => {
-    const mk = (profile: string) => effectOfEvent(ev("checkout.session.completed", { payment_status: "paid", client_reference_id: "co-1", customer: "cus_1", subscription: "sub_1", metadata: { plan: "autonome", pay: "full", profile } }));
-    expect(mk("societe_l")).toMatchObject({ schedule: { profile: "societe_l" } });
-    expect(mk("societe_s")).toMatchObject({ schedule: { profile: "societe_s" } });
+  it("le profil voyage jusqu'au webhook (métadonnées) et inconnu = grille atelier", () => {
+    const mk = (profile: string) => effectOfEvent(ev("checkout.session.completed", { payment_status: "paid", client_reference_id: "co-1", customer: "cus_1", subscription: "sub_1", metadata: { plan: "autonome", pay: "x3", profile } }));
+    expect(mk("solo")).toMatchObject({ schedule: { profile: "solo" } });
     expect(mk("n'importe quoi")).toMatchObject({ schedule: { profile: "societe" } });
   });
   it("éligibilité au tarif Solo", () => {
@@ -81,10 +69,10 @@ describe("offres", () => {
     expect(e).toMatchObject({ schedule: { plan: "visio", split: true, profile: "solo" } });
   });
   it("échéancier Stripe", () => {
-    expect(buildPhases(PLANS.autonome, false)).toEqual([{ iterations: 4, fee: 6700, installment: false }, { iterations: 4, fee: 5700, installment: false }, { iterations: 4, fee: 4700, installment: false }, { iterations: 1, fee: 3700, installment: false }]);
-    expect(buildPhases(PLANS.visio, true)).toEqual([{ iterations: 3, fee: 6700, installment: true }, { iterations: 1, fee: 6700, installment: false }, { iterations: 4, fee: 5700, installment: false }, { iterations: 4, fee: 4700, installment: false }, { iterations: 1, fee: 3700, installment: false }]);
     // Sans palier ni 3 fois, rien à échelonner.
-    expect(buildPhases(PLANS.delegation, false)).toEqual([{ iterations: 1, fee: 14500, installment: false }]);
+    expect(buildPhases(PLANS.autonome, false)).toEqual([{ iterations: 1, fee: 2900, installment: false }]);
+    expect(buildPhases(PLANS.visio, true)).toEqual([{ iterations: 3, fee: 2900, installment: true }, { iterations: 1, fee: 2900, installment: false }]);
+    expect(buildPhases(PLANS.delegation, false)).toEqual([{ iterations: 1, fee: 5900, installment: false }]);
   });
 });
 
@@ -123,7 +111,8 @@ describe("événements Stripe", () => {
   it("licence payée en une fois : accès actif, abonnement des frais et engagement de 12 mois", () => {
     const e = effectOfEvent(ev("checkout.session.completed", { ...paid, subscription: "sub_1", metadata: { plan: "autonome", pay: "full" } }));
     expect(e).toMatchObject({ kind: "by-company", companyId: "co-1", patch: { subscription_status: "active", plan: "autonome", stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1", commitment_ends_on: "2029-01-15" } });
-    expect(e).toMatchObject({ schedule: { subscriptionId: "sub_1", plan: "autonome", split: false } });
+    // Frais fixes et licence payée en une fois : rien à échelonner.
+    expect(e).not.toHaveProperty("schedule");
   });
   it("licence en 3 fois : le webhook doit limiter la mensualité à 3 prélèvements, montant tiré de la grille", () => {
     const e = effectOfEvent(ev("checkout.session.completed", { ...paid, subscription: "sub_1", metadata: { plan: "visio", pay: "x3", installment_amount: "1" } }));

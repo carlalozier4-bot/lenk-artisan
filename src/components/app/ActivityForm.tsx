@@ -46,7 +46,7 @@ export function ActivityForm({ company, confirmed }: { company: Company; confirm
       <fieldset><legend className="text-sm font-medium">Quelle(s) activité(s) exerce votre entreprise ? <span className="text-destructive">*</span></legend>
         <p className="mb-2 text-xs text-muted-foreground">Vous pourrez changer ce choix à tout moment dans Paramètres.</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="flex items-center gap-2 rounded-md border p-2 text-sm sm:col-span-2"><input type="checkbox" checked={all} onChange={() => toggle(ALL_TRADES)} /><span><strong>Négoce multi-activités / toutes activités</strong></span></label>
+          <label className="flex items-center gap-2 rounded-md border p-2 text-sm sm:col-span-2"><input type="checkbox" checked={all} onChange={() => toggle(ALL_TRADES)} /><span><strong>Plusieurs créations / toutes activités</strong></span></label>
           {TRADES.map((t) => <label key={t.key} className={`flex items-center gap-2 rounded-md border p-2 text-sm ${all ? "opacity-50" : ""}`}><input type="checkbox" disabled={all} checked={trades.includes(t.key)} onChange={() => toggle(t.key)} />{t.label}</label>)}
         </div></fieldset>
       {societe && <>
@@ -58,8 +58,8 @@ export function ActivityForm({ company, confirmed }: { company: Company; confirm
           <div className="grid gap-2 sm:grid-cols-2">{DIRIGEANT_PAY.map((p) => <label key={p.value} className="flex items-center gap-2 rounded-md border p-2 text-sm"><input type="radio" name="dir-pay" checked={pay === p.value} onChange={() => { setPay(p.value); setOk(false); }} />{p.label}</label>)}</div></fieldset>
       </>}
       {micro && <fieldset><legend className="text-sm font-medium">Nature de votre activité <span className="text-destructive">*</span></legend>
-        <p className="mb-2 text-xs text-muted-foreground">Elle détermine le plafond de chiffre d’affaires suivi : 83 600 € pour les prestations de services, 203 100 € pour la vente de marchandises. Des travaux chez un client sont en général des prestations de services ; en cas de doute, demandez à votre expert-comptable.</p>
-        <div className="space-y-2">{([["services", "Prestations de services (préparation, réparation, courtage…)"], ["vente", "Vente de marchandises (achat-revente de véhicules)"], ["mixte", "Mixte : vente de véhicules et prestations"]] as const).map(([v, l]) => <label key={v} className="flex items-center gap-2 rounded-md border p-2 text-sm"><input type="radio" name="micro-act" checked={microAct === v} onChange={() => { setMicroAct(v); setOk(false); }} />{l}</label>)}</div>
+        <p className="mb-2 text-xs text-muted-foreground">Elle détermine le plafond de chiffre d’affaires suivi : 83 600 € pour les prestations de services, 203 100 € pour la vente de marchandises. Vendre ce que vous fabriquez (bougies, savons, bijoux…) est de la vente de marchandises ; animer des ateliers ou réaliser une prestation sur mesure est une prestation de services. En cas de doute, demandez à votre expert-comptable ou à l'URSSAF.</p>
+        <div className="space-y-2">{([["vente", "Vente de marchandises (je vends ce que je fabrique)"], ["services", "Prestations de services (ateliers, cours, personnalisation, réparation…)"], ["mixte", "Mixte : vente de mes créations et prestations (ateliers, sur mesure…)"]] as const).map(([v, l]) => <label key={v} className="flex items-center gap-2 rounded-md border p-2 text-sm"><input type="radio" name="micro-act" checked={microAct === v} onChange={() => { setMicroAct(v); setOk(false); }} />{l}</label>)}</div>
         {microAct === "mixte" && <label className="mt-2 flex items-center gap-2 text-sm">Part estimée de votre CA en prestations de services (%)<input type="number" min={0} max={100} className="native-select w-24" value={share} onChange={(e) => { setShare(e.target.value); setOk(false); }} /></label>}
       </fieldset>}
       <fieldset><legend className="text-sm font-medium">Employez-vous des salariés ? <span className="text-destructive">*</span></legend>
@@ -75,7 +75,7 @@ export function ActivityForm({ company, confirmed }: { company: Company; confirm
             <div key={i} className="grid gap-2 rounded-md border p-3 sm:grid-cols-5">
               <input aria-label={`Prénom du salarié ${i + 1}`} placeholder="Prénom" className="native-select" value={x.firstName} onChange={(e) => setEmp(i, "firstName", e.target.value)} />
               <input aria-label={`Nom du salarié ${i + 1}`} placeholder="Nom" className="native-select" value={x.lastName} onChange={(e) => setEmp(i, "lastName", e.target.value)} />
-              <input aria-label={`Poste du salarié ${i + 1}`} placeholder="Poste (ex. Vendeur VO, Préparateur esthétique)" className="native-select" value={x.jobTitle} onChange={(e) => setEmp(i, "jobTitle", e.target.value)} />
+              <input aria-label={`Poste du salarié ${i + 1}`} placeholder="Poste (ex. Assistante d'atelier, Préparatrice de commandes)" className="native-select" value={x.jobTitle} onChange={(e) => setEmp(i, "jobTitle", e.target.value)} />
               <input aria-label={`Date d’entrée du salarié ${i + 1}`} type="date" className="native-select" value={x.hireDate} onChange={(e) => setEmp(i, "hireDate", e.target.value)} />
               <select aria-label={`Contrat du salarié ${i + 1}`} className="native-select" value={x.contractType} onChange={(e) => setEmp(i, "contractType", e.target.value)}><option value="">Contrat…</option>{CONTRACT_TYPES.map((c) => <option key={c}>{c}</option>)}</select>
             </div>

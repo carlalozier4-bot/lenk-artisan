@@ -48,8 +48,8 @@ export const FEES_INCLUDE: { title: string; text: string }[] = [
     text: "Une vraie personne vous répond en moins de 48 h sur une ligne WhatsApp directe.",
   },
   {
-    title: "Rappels réglementaires du revendeur",
-    text: "Déclaration en préfecture, livre de police, déclaration d'achat SIV sous 15 jours, contrôle technique de moins de 6 mois, TVA sur marge, plafond d'espèces : les obligations rappelées au bon moment et mises à jour pour vous.",
+    title: "Rappels réglementaires de l'artisan",
+    text: "Déclaration URSSAF du mois, livre des recettes, étiquetage CLP des produits parfumés, sécurité des produits, assurance RC pro : les obligations rappelées au bon moment.",
   },
 ];
 
@@ -64,11 +64,11 @@ export type Offer = {
 };
 
 const BASE = [
-  "Tous les modules LENK OS : livre de police & stock VO, registre des achats, frais d'atelier, ventes et acomptes, démarches SIV, garanties, trésorerie, pare-feu fiscal",
-  "Coût de revient, marge brute, TVA sur marge et marge nette calculés seuls pour chaque véhicule",
-  "Factures de vente VO avec mention légale et forfait carte grise, prêtes pour la facturation électronique",
-  "Délai moyen de vente, valeur du stock immobilisé et alertes de conformité en direct",
-  "Lecture IA des justificatifs et conseiller fiscal",
+  "Tous les modules : commandes et factures, précommandes et liste d'attente du site, demandes de devis, clientes, catalogue, recettes, fabrication et lots, stock de matières",
+  "Coût de revient et marge après URSSAF calculés seuls pour chaque création",
+  "Livre des recettes et montant URSSAF du mois remplis tout seuls",
+  "Calculateur de coulée, tests de combustion et étiquettes CLP pour les produits parfumés",
+  "Réseaux sociaux, abonnés et publicités, résumé du matin par e-mail",
 ];
 
 export const OFFERS: Offer[] = [
@@ -96,9 +96,9 @@ export const OFFERS: Offer[] = [
     features: [
       "Tout l'Essentiel",
       "Paramétrage complet en visio avec un expert",
-      "Reprise de votre stock, de votre livre de police et de vos tiers",
-      "Réglage de votre régime de TVA, de votre forfait carte grise, de vos taux et de vos alertes",
-      "Prise en main de vos vendeurs et préparateurs",
+      "Reprise de votre catalogue, de vos matières, de vos recettes et de vos clientes",
+      "Réglage de vos taux URSSAF, de vos factures, de votre boutique en ligne et de vos alertes",
+      "Branchement de votre site (stock, précommandes, devis)",
       "Aide au démarrage pendant les premières semaines",
     ],
   },
@@ -127,7 +127,7 @@ export function priceFrom(key: PlanKey): { main: string; sub: string; extra: str
     return {
       main: euros(lo((d) => d.upfront ?? 0)),
       sub: `de licence, ou ${INSTALLMENTS} fois sans frais`,
-      extra: `+ frais de fonctionnement dégressifs, jusqu'à ${euros(lo((d) => d.monthly))}/mois · engagement ${p.commitmentMonths} mois`,
+      extra: `+ frais de fonctionnement dès ${euros(lo((d) => d.monthly))}/mois · engagement ${p.commitmentMonths} mois`,
     };
   return {
     main: `${euros(lo((d) => d.monthly))}/mois`,
@@ -162,7 +162,7 @@ export function firstChargeText(
   return {
     total,
     detail: `${euros(def.upfront)} de licence + ${euros(fees)} de frais de fonctionnement`,
-    then: `Puis ${euros(monthlyAt(def, 2))}/mois de frais de fonctionnement, qui baissent par paliers.`,
+    then: `Puis ${euros(monthlyAt(def, 2))}/mois de frais de fonctionnement.`,
   };
 }
 

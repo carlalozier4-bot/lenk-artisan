@@ -12,6 +12,7 @@ import { LockedSaveButton } from "./ProfileLockActions";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { fileToLogoDataUrl } from "@/lib/logo-image";
 import type { Company } from "@/types/btp";
+import { TRADES } from "@/lib/trades";
 import { LEGAL_FORMS, PERIODICITIES, statusError, statusConfirmed, taxRegimesFor } from "@/lib/company-status";
 
 const FRANCHISE_MENTION = "TVA non applicable, art. 293 B du CGI";
@@ -104,7 +105,13 @@ export function CompanyForm({company,initial,onSaved}:{company:Company|null;init
           <p className="mt-2 text-xs text-muted-foreground">PNG ou JPEG. Affiché en haut de vos devis, factures et avenants (n’oubliez pas d’enregistrer à la dernière étape).</p></div>
         {field("name","Nom commercial","text",true)}{field("siret","SIRET (14 chiffres, facultatif en attendant l’immatriculation)","text",false)}
         <div><Label htmlFor="legal-form">Statut juridique (obligatoire)</Label><select id="legal-form" required className="native-select mt-2" value={values.legal_form} onChange={e=>{const f=e.target.value;const opts=taxRegimesFor(f);setSaved(false);setValues(v=>({...v,legal_form:f,tax_regime:opts.some(o=>o.value===v.tax_regime)?v.tax_regime:opts.length===1?opts[0]!.value:""}));}}><option value="">Choisir mon statut…</option>{LEGAL_FORMS.map(f=><option key={f.value} value={f.value}>{f.value}</option>)}</select><p className="mt-2 text-xs text-muted-foreground">Détermine votre comptabilité : livre de comptes simplifié pour une micro-entreprise, comptabilité complète avec FEC pour une société.</p></div>{field("rcs","RCS / RM (ex. RM Orléans)")}
-        {field("trades","Activités de l'entreprise (ex. Bougies, Savons)")}
+        <div key="trades" className="min-w-0"><Label htmlFor="trades">Domaine d'activité *</Label>
+          <select id="trades" required className="native-select mt-2 w-full" value={String(values.trades)} onChange={e=>set("trades",e.target.value)}>
+            <option value="">Choisissez votre domaine…</option>
+            {TRADES.map(t=><option key={t.key} value={t.label}>{t.label}</option>)}
+            <option value="Plusieurs domaines">Plusieurs domaines</option>
+          </select>
+          <p className="mt-2 text-xs text-muted-foreground">Le détail de vos activités se règle à l'étape suivante.</p></div>
         {field("email","Email professionnel","email",true)}{field("phone","Téléphone")}{field("address","Adresse de l'atelier")}
         {field("iban","IBAN professionnel")}{field("bic","BIC")}{field("bank_name","Banque")}
         {field("tva_number","N° TVA intracommunautaire",undefined,false,franchise?"Inutile tant que vous êtes en franchise en base.":undefined)}
