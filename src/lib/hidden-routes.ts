@@ -13,7 +13,6 @@ export const HIDDEN_ROUTES: ReadonlySet<string> = new Set([
   "calendriers",
   "canaux",
   "candidats-location",
-  "catalogue",
   "charges-biens",
   "chiffrage",
   "comptes-rendus",

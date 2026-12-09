@@ -590,7 +590,7 @@ export function ArtisanUrssaf({ company }: { company: Company }) {
   );
 }
 
-/* ───────────── Calculateur de coulée (bougies, fondants, savons…) ───────────── */
+/* ───────────── Calculateur bougies & fondants (bougies, fondants, savons…) ───────────── */
 export function ArtisanCalculator({ company }: { company: Company }) {
   const refs = useArtRefs(company.id, ["art_products", "art_materials"]);
   const save = useServerFn(saveArt);
@@ -695,7 +695,7 @@ export function ArtisanCalculator({ company }: { company: Company }) {
     <>
       <PageHeader
         pole="Catalogue & fabrication"
-        title="Calculateur de coulée"
+        title="Calculateur bougies & fondants"
         description="Cire, parfum et colorant à peser. Pour le volume, remplissez le moule d'eau et mesurez-la : c'est le chiffre le plus juste."
       />
       <div className="grid gap-6 xl:grid-cols-2">

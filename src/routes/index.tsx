@@ -98,7 +98,7 @@ const FEATURES = [
   },
   {
     icon: Calculator,
-    title: "Calculateur de coulée",
+    title: "Calculateur bougies & fondants",
     text: "Volume du moule, densité, taux de parfum : vous savez exactement quoi peser, et la recette s'enregistre en un clic.",
   },
   {

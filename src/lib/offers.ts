@@ -67,7 +67,7 @@ const BASE = [
   "Tous les modules : commandes et factures, précommandes et liste d'attente du site, demandes de devis, clientes, catalogue, recettes, fabrication et lots, stock de matières",
   "Coût de revient et marge après URSSAF calculés seuls pour chaque création",
   "Livre des recettes et montant URSSAF du mois remplis tout seuls",
-  "Calculateur de coulée, tests de combustion et étiquettes CLP pour les produits parfumés",
+  "Calculateur bougies et fondants, tests de combustion et étiquettes CLP pour les produits parfumés",
   "Réseaux sociaux, abonnés et publicités, résumé du matin par e-mail",
 ];
 

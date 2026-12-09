@@ -77,7 +77,7 @@ export const NAV = [
       { title: "Mes bougies & fondants", url: "/mes-creations", icon: Sparkles },
       { title: "Recettes & prix de revient", url: "/recettes", icon: ScrollText },
       { title: "Fabrication", url: "/fabrication", icon: Flame },
-      { title: "Calculateur de coulée", url: "/calculateur", icon: Calculator },
+      { title: "Calculateur bougies & fondants", url: "/calculateur", icon: Calculator },
       { title: "Tests de combustion", url: "/tests-qualite", icon: FlaskConical },
       { title: "Étiquettes CLP", url: "/etiquettes-clp", icon: Tag },
       { title: "Fiches de sécurité", url: "/fiches-securite", icon: ShieldCheck },

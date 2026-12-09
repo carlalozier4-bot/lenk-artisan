@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRightLeft,
+  CheckCircle2,
   ClipboardCopy,
   CreditCard,
   FileDown,
@@ -562,7 +563,7 @@ export const ART_MODULES: Record<string, ModuleDef> = {
         tone: "warning",
       },
       {
-        label: "À vérifier",
+        label: "À relire avant impression",
         value: String(rows.filter((r) => !r.checked_on).length),
         tone: "warning",
       },
@@ -608,12 +609,12 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       { key: "lot", label: "Lot", render: (r) => txt(r.lot) },
       {
         key: "checked",
-        label: "Vérifiée",
+        label: "Relue",
         render: (r) =>
           r.checked_on ? (
-            <Status tone="success">{aday(r.checked_on)}</Status>
+            <Status tone="success">{`relue le ${aday(r.checked_on)}`}</Status>
           ) : (
-            <Status tone="warning">À vérifier</Status>
+            <Status tone="warning">à relire</Status>
           ),
       },
     ],
@@ -1482,6 +1483,30 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
             <FileText />
           </Button>
         )}
+        {def.table === "art_labels" && !r.checked_on && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title="J'ai relu cette étiquette avec la fiche du fournisseur"
+            aria-label="Marquer l'étiquette comme relue"
+            disabled={working !== ""}
+            onClick={() =>
+              void run(`chk-${r.id}`, async () => {
+                await save({
+                  data: {
+                    table: "art_labels",
+                    companyId: company.id,
+                    id: r.id,
+                    values: { checked_on: today() },
+                  },
+                });
+                return `Étiquette « ${txt(r.piece)} » marquée relue.`;
+              })
+            }
+          >
+            <CheckCircle2 />
+          </Button>
+        )}
         {def.table === "art_reservations" &&
           r.kind === "Précommande" &&
           !r.order_id &&
@@ -1617,7 +1642,7 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
           <DialogHeader>
             <DialogTitle>Étiquette : {txt(labelView?.piece)}</DialogTitle>
             <DialogDescription>
-              Texte à coller sur l'emballage, avec les pictogrammes indiqués. Vérifiez-le avec la
+              Texte à coller sur l'emballage, avec les pictogrammes indiqués. Relisez-le une fois avec la
               fiche de sécurité du fournisseur.
             </DialogDescription>
           </DialogHeader>

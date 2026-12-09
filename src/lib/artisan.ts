@@ -706,7 +706,7 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
       kind: "text",
       hint: "Obligatoire si la fiche porte un pictogramme de danger pour la santé",
     },
-    { key: "checked_on", label: "Vérifiée le", kind: "date" },
+    { key: "checked_on", label: "Relue le (avec la fiche du fournisseur)", kind: "date" },
     { key: "notes", label: "Notes", kind: "textarea" },
   ],
   art_sds: [
