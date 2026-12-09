@@ -240,3 +240,32 @@ describe("facture PDF", () => {
     ).rejects.toThrow(/pas encore payée/);
   });
 });
+
+describe("ajouts du classeur", () => {
+  it("calculateur fondants : parfum = poids visé × taux, cire = le reste", async () => {
+    const { pourByWeight } = await import("@/lib/artisan");
+    const r = pourByWeight({ targetG: 25, fragrancePct: 10, dyePct: 0, units: 6, lossPct: 0 });
+    expect(r.waxPerUnit).toBe(22.5);
+    expect(r.fragrancePerUnit).toBe(2.5);
+    expect(r.waxToWeigh).toBe(135);
+  });
+  it("étiquette CLP : pictogramme, Contient, UFI et consignes selon la fiche", async () => {
+    const { labelText, sdsNeedsUfi, DEFAULT_ART_SETTINGS } = await import("@/lib/artisan");
+    const st = { ...DEFAULT_ART_SETTINGS, trade_name: "Petit théâtre de cire", maker_name: "Carla LOZIER" };
+    const health = row({ code: "YUZU-10", pictograms: "GHS07", signal_word: "Attention", contains: "LINALOL", hazard_statements: "H317 - Peut provoquer une allergie cutanée.", euh208: "Aucune" });
+    const env = row({ code: "ROSE-DAMOUR-10", pictograms: "Aucun", signal_word: "Aucune", hazard_statements: "H412 - Nocif…", euh208: "EUH208 - Contient LINALOL." });
+    const t1 = labelText(row({ piece: "Bougie Zeste", piece_kind: "Bougie" }), health, st);
+    expect(t1).toMatch(/Pictogramme\(s\) : GHS07/);
+    expect(t1).toMatch(/Contient : LINALOL/);
+    expect(t1).toMatch(/UFI : \(code à obtenir\)/);
+    expect(t1).toMatch(/Éteindre avec un éteignoir/);
+    expect(t1).toMatch(/Petit théâtre de cire · Carla LOZIER · \(adresse\)/);
+    const t2 = labelText(row({ piece: "Fondant", piece_kind: "Fondant", lot: "LOT-2027-001" }), env, st);
+    expect(t2).not.toMatch(/Pictogramme|UFI|Aucun/);
+    expect(t2).toMatch(/EUH208/);
+    expect(t2).toMatch(/brûle-parfum/);
+    expect(t2).toMatch(/Lot : LOT-2027-001/);
+    expect(sdsNeedsUfi(health)).toBe(true);
+    expect(sdsNeedsUfi(env)).toBe(false);
+  });
+});

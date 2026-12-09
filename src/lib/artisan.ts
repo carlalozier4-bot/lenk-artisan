@@ -13,6 +13,7 @@ export type ArtTable =
   | "art_batches"
   | "art_quality_tests"
   | "art_labels"
+  | "art_sds"
   | "art_orders"
   | "art_reservations"
   | "art_quote_requests"
@@ -33,6 +34,7 @@ export const ART_TABLES: readonly ArtTable[] = [
   "art_batches",
   "art_quality_tests",
   "art_labels",
+  "art_sds",
   "art_orders",
   "art_reservations",
   "art_quote_requests",
@@ -66,6 +68,22 @@ export const isArtView = (v: unknown): v is ArtView =>
 
 export type ArtCell = string | number | boolean | null;
 export type ArtKey =
+  | "maker_address"
+  | "maker_name"
+  | "margin_free_shipping"
+  | "units_for_goal"
+  | "net_weight_g"
+  | "lot"
+  | "sds_id"
+  | "piece_kind"
+  | "piece"
+  | "source_file"
+  | "classification"
+  | "contains"
+  | "euh208"
+  | "rate"
+  | "scent"
+  | "code"
   | "_mailed"
   | "accessories"
   | "acre"
@@ -413,6 +431,7 @@ export const TEST_DECISIONS = [
   "Refaire un essai",
 ] as const;
 export const SIGNAL_WORDS = ["Attention", "Danger"] as const;
+export const LABEL_KINDS = ["Bougie", "Fondant", "Autre"] as const;
 
 /* ---------- Libellés des lignes liées ---------- */
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
@@ -421,11 +440,13 @@ export const materialLabel = (r: ArtRow) => `${s(r.ref)} · ${s(r.name)} (${s(r.
 export const customerLabel = (r: ArtRow) =>
   `${[s(r.first_name), s(r.last_name)].filter(Boolean).join(" ") || s(r.email)}${r.ref ? ` · ${s(r.ref)}` : ""}`;
 export const batchLabel = (r: ArtRow) => s(r.ref);
+export const sdsLabel = (r: ArtRow) => `${s(r.code)} · ${s(r.scent)} ${s(r.rate)}`;
 
 const PRODUCT = { table: "art_products" as const, label: productLabel };
 const MATERIAL = { table: "art_materials" as const, label: materialLabel };
 const CUSTOMER = { table: "art_customers" as const, label: customerLabel };
 const BATCH = { table: "art_batches" as const, label: batchLabel };
+const SDS = { table: "art_sds" as const, label: sdsLabel };
 
 /* ---------- Champs des formulaires ---------- */
 export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
@@ -557,20 +578,60 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
     { key: "notes", label: "Remarques", kind: "textarea" },
   ],
   art_labels: [
-    { key: "product_id", label: "Produit", kind: "ref", ref: PRODUCT, required: true },
-    { key: "signal_word", label: "Mention d'avertissement", kind: "select", options: SIGNAL_WORDS },
-    { key: "pictograms", label: "Pictogrammes", kind: "text", hint: "Ex. SGH07, SGH09" },
-    { key: "hazard_statements", label: "Mentions de danger (H)", kind: "textarea" },
-    { key: "precautionary_statements", label: "Conseils de prudence (P)", kind: "textarea" },
-    { key: "allergens", label: "Substances à nommer (allergènes)", kind: "textarea" },
-    { key: "ufi", label: "Code UFI", kind: "text" },
     {
-      key: "supplier_sds",
-      label: "Source : fiche de données de sécurité",
+      key: "piece",
+      label: "Pièce étiquetée",
       kind: "text",
-      hint: "Fournisseur, réf. et date de la FDS ou de la fiche CLP du parfum",
+      required: true,
+      hint: "Ex. Bougie Rideau rouge, Fondant Zeste : gingembre",
+    },
+    {
+      key: "piece_kind",
+      label: "Type",
+      kind: "select",
+      options: LABEL_KINDS,
+      required: true,
+      hint: "Choisit les consignes d'utilisation (bougie ou fondant)",
+    },
+    { key: "product_id", label: "Produit du catalogue", kind: "ref", ref: PRODUCT },
+    {
+      key: "sds_id",
+      label: "Fiche de sécurité utilisée",
+      kind: "ref",
+      ref: SDS,
+      hint: "Le parfum au taux réellement utilisé : le texte de l'étiquette se prépare tout seul",
+    },
+    { key: "lot", label: "N° de lot", kind: "text" },
+    { key: "net_weight_g", label: "Poids net (g)", kind: "decimal" },
+    {
+      key: "ufi",
+      label: "Code UFI",
+      kind: "text",
+      hint: "Obligatoire si la fiche porte un pictogramme de danger pour la santé",
     },
     { key: "checked_on", label: "Vérifiée le", kind: "date" },
+    { key: "notes", label: "Notes", kind: "textarea" },
+  ],
+  art_sds: [
+    {
+      key: "code",
+      label: "ID de la fiche",
+      kind: "text",
+      required: true,
+      hint: "Ex. ROSE-DAMOUR-10 (parfum + taux)",
+    },
+    { key: "scent", label: "Parfum", kind: "text", required: true },
+    { key: "rate", label: "Taux dans la cire", kind: "text", hint: "Ex. 10 %" },
+    { key: "supplier", label: "Fournisseur", kind: "text" },
+    { key: "material_id", label: "Matière du stock", kind: "ref", ref: MATERIAL },
+    { key: "pictograms", label: "Pictogrammes", kind: "text", hint: "Ex. GHS07 GHS09, ou Aucun" },
+    { key: "signal_word", label: "Mention d'avertissement", kind: "select", options: SIGNAL_WORDS },
+    { key: "hazard_statements", label: "Mentions de danger (H)", kind: "textarea" },
+    { key: "precautionary_statements", label: "Conseils de prudence (P)", kind: "textarea" },
+    { key: "euh208", label: "Allergènes (EUH208)", kind: "textarea" },
+    { key: "contains", label: "Substances à nommer (« Contient »)", kind: "textarea" },
+    { key: "classification", label: "Classement", kind: "text" },
+    { key: "source_file", label: "Fiche source (fournisseur)", kind: "text" },
     { key: "notes", label: "Notes", kind: "textarea" },
   ],
   art_orders: [
@@ -762,6 +823,7 @@ export const ART_DEFAULTS: Partial<Record<ArtTable, Record<string, ArtCell>>> = 
   art_posts: { network: "Instagram et TikTok", status: "Idée" },
   art_ads: { status: "Idée" },
   art_tasks: { priority: "Normale", status: "À faire" },
+  art_labels: { piece_kind: "Bougie" },
 };
 
 /** Ordre d'affichage par défaut de chaque table. */
@@ -773,7 +835,8 @@ export const ART_ORDER: Record<ArtTable, [string, boolean]> = {
   art_stock_moves: ["moved_on", false],
   art_batches: ["made_on", false],
   art_quality_tests: ["tested_on", false],
-  art_labels: ["product_id", true],
+  art_labels: ["piece", true],
+  art_sds: ["code", true],
   art_orders: ["ordered_on", false],
   art_reservations: ["created_at", false],
   art_quote_requests: ["created_at", false],
@@ -813,6 +876,10 @@ export type ArtSettings = {
   public_slug: string | null;
   public_enabled: boolean;
   invoice_footer: string;
+  maker_name: string;
+  maker_address: string;
+  candle_instructions: string;
+  melt_instructions: string;
 };
 /** Taux 2026 de la micro-entreprise, vente de marchandises (à vérifier chaque année sur autoentrepreneur.urssaf.fr). */
 export const DEFAULT_ART_SETTINGS: ArtSettings = {
@@ -841,6 +908,12 @@ export const DEFAULT_ART_SETTINGS: ArtSettings = {
   public_slug: null,
   public_enabled: false,
   invoice_footer: "",
+  maker_name: "",
+  maker_address: "",
+  candle_instructions:
+    "Ne jamais laisser une bougie allumée sans surveillance. Ne jamais allumer une bougie près d'objets qui peuvent prendre feu. Toujours garder une bougie hors de portée des enfants et des animaux. Poser sur un support résistant à la chaleur. Couper la mèche à 5 mm avant chaque allumage. Éteindre avec un éteignoir.",
+  melt_instructions:
+    "À utiliser dans un brûle-parfum prévu à cet effet. Ne jamais laisser un brûle-parfum allumé sans surveillance. Garder hors de portée des enfants et des animaux.",
 };
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
@@ -899,6 +972,79 @@ export function pour(i: PourInput): PourResult {
     fragranceToWeigh: Math.ceil(wax * f * u * loss),
     dyeToWeigh: round2(wax * d * u * loss),
   };
+}
+
+/** Fondants (onglet Calculateur fondants) : on part du poids visé du fondant fini ; parfum = poids × taux, cire = le reste. */
+export function pourByWeight(i: {
+  targetG: number;
+  fragrancePct: number;
+  dyePct: number;
+  units: number;
+  lossPct: number;
+}): PourResult {
+  const total = Math.max(0, i.targetG);
+  const fragrance = (total * Math.max(0, i.fragrancePct)) / 100;
+  const dye = (total * Math.max(0, i.dyePct)) / 100;
+  const wax = Math.max(0, total - fragrance - dye);
+  const loss = 1 + Math.max(0, i.lossPct) / 100;
+  const u = Math.max(0, Math.round(i.units));
+  return {
+    totalPerUnit: round2(total),
+    waxPerUnit: round2(wax),
+    fragrancePerUnit: round2(fragrance),
+    dyePerUnit: round2(dye),
+    waxToWeigh: Math.ceil(wax * u * loss),
+    fragranceToWeigh: Math.ceil(fragrance * u * loss),
+    dyeToWeigh: round2(dye * u * loss),
+  };
+}
+
+/* ---------- Étiquettes CLP : texte prêt à coller (onglet Étiquettes CLP) ---------- */
+const filled = (v: unknown) => {
+  const t = s(v);
+  return t && !/^aucun(e)?$/i.test(t) ? t : "";
+};
+/** Le classement « santé » (pictogramme) impose pictogramme, mention, « Contient » et code UFI. */
+export function sdsNeedsUfi(sds: ArtRow | undefined): boolean {
+  return Boolean(sds && filled(sds.pictograms));
+}
+export function labelText(
+  label: ArtRow,
+  sds: ArtRow | undefined,
+  st: Pick<
+    ArtSettings,
+    "trade_name" | "maker_name" | "maker_address" | "candle_instructions" | "melt_instructions"
+  >,
+): string {
+  const kind =
+    label.piece_kind === "Fondant"
+      ? "fondant parfumé"
+      : label.piece_kind === "Bougie"
+        ? "bougie parfumée"
+        : "";
+  const lines: string[] = [`${s(label.piece)}${kind ? ` · ${kind}` : ""}`];
+  if (sds) {
+    if (filled(sds.pictograms)) lines.push(`Pictogramme(s) : ${filled(sds.pictograms)}`);
+    if (filled(sds.signal_word)) lines.push(filled(sds.signal_word));
+    if (filled(sds.contains)) lines.push(`Contient : ${filled(sds.contains)}`);
+    if (filled(sds.hazard_statements)) lines.push(filled(sds.hazard_statements));
+    if (filled(sds.precautionary_statements)) lines.push(filled(sds.precautionary_statements));
+    if (filled(sds.euh208)) lines.push(filled(sds.euh208));
+    if (sdsNeedsUfi(sds)) lines.push(`UFI : ${s(label.ufi) || "(code à obtenir)"}`);
+  } else lines.push("(choisissez la fiche de sécurité du parfum)");
+  const instr =
+    label.piece_kind === "Fondant"
+      ? st.melt_instructions
+      : label.piece_kind === "Bougie"
+        ? st.candle_instructions
+        : "";
+  if (instr) lines.push(instr);
+  if (label.net_weight_g) lines.push(`Poids net : ${s(label.net_weight_g)} g`);
+  lines.push(`Lot : ${s(label.lot) || "(à compléter)"}`);
+  lines.push(
+    [st.trade_name, st.maker_name, st.maker_address || "(adresse)"].filter(Boolean).join(" · "),
+  );
+  return lines.join("\n");
 }
 
 /* ---------- Tests de combustion : diagnostic de la mèche ---------- */
@@ -1131,11 +1277,11 @@ export const frMonth = (v: unknown) =>
 /* ---------- Métiers : le menu s'adapte aux activités cochées ---------- */
 export type ArtProfile = { label: string; hidden: string[]; rename: Record<string, string> };
 /** Onglets propres à la fabrication de bougies, fondants et produits parfumés. */
-const CANDLE_TABS = ["/tests-qualite", "/etiquettes-clp", "/calculateur"];
+const CANDLE_TABS = ["/tests-qualite", "/etiquettes-clp", "/fiches-securite", "/calculateur"];
 const TABS_BY_TRADE: Record<string, string[]> = {
   bougies: CANDLE_TABS,
-  savons_cosmetiques: ["/etiquettes-clp", "/calculateur"],
-  parfums_interieur: ["/etiquettes-clp", "/calculateur"],
+  savons_cosmetiques: ["/etiquettes-clp", "/fiches-securite", "/calculateur"],
+  parfums_interieur: ["/etiquettes-clp", "/fiches-securite", "/calculateur"],
   bijoux: [],
   ceramique: [],
   couture_textile: [],

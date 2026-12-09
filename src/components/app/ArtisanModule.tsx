@@ -1,7 +1,17 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRightLeft, FileDown, Mail, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  ArrowRightLeft,
+  ClipboardCopy,
+  FileDown,
+  FileText,
+  Mail,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +36,8 @@ import {
 import {
   ART_FIELDS,
   acol,
+  labelText,
+  sdsNeedsUfi,
   burnDiagnosis,
   customerLabel,
   frDate,
@@ -360,6 +372,18 @@ export const ART_MODULES: Record<string, ModuleDef> = {
         align: "right",
         render: (r) => String(num(r.bookable)),
       },
+      {
+        key: "goal",
+        label: "Pour l'objectif",
+        align: "right",
+        render: (r) => (r.units_for_goal ? `${num(r.units_for_goal)} / mois` : "—"),
+      },
+      {
+        key: "free",
+        label: "Marge port offert",
+        align: "right",
+        render: (r) => money(r.margin_free_shipping),
+      },
     ],
   },
   "/recettes": {
@@ -509,10 +533,24 @@ export const ART_MODULES: Record<string, ModuleDef> = {
     title: "Étiquettes CLP",
     addLabel: "Nouvelle étiquette",
     description:
-      "Mentions de sécurité obligatoires des produits parfumés, reprises des fiches de données de sécurité (FDS) ou fiches CLP de vos fournisseurs de parfum. À vérifier pour chaque parfum et chaque dosage.",
-    needs: ["art_products"],
-    kpis: ({ rows }) => [
+      "Une étiquette par pièce (bougie, fondant). Choisissez la fiche de sécurité du parfum au taux utilisé : le texte de l'étiquette (pictogrammes, mentions, allergènes, consignes, lot, vos coordonnées) se prépare tout seul. Icône document : voir et copier le texte.",
+    needs: ["art_products", "art_sds"],
+    defaults: { piece_kind: "Bougie" },
+    kpis: ({ rows, refs }) => [
       { label: "Étiquettes", value: String(rows.length) },
+      {
+        label: "Sans fiche de sécurité",
+        value: String(rows.filter((r) => !r.sds_id).length),
+        tone: rows.some((r) => !r.sds_id) ? "danger" : "success",
+      },
+      {
+        label: "Code UFI à obtenir",
+        value: String(
+          rows.filter((r) => !r.ufi && sdsNeedsUfi(refs.art_sds?.find((x) => x.id === r.sds_id)))
+            .length,
+        ),
+        tone: "warning",
+      },
       {
         label: "À vérifier",
         value: String(rows.filter((r) => !r.checked_on).length),
@@ -520,11 +558,44 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       },
     ],
     cols: (ctx) => [
-      { key: "product", label: "Produit", render: (r) => prodName(ctx, r.product_id) },
-      { key: "signal", label: "Mention", render: (r) => txt(r.signal_word) },
-      { key: "pict", label: "Pictogrammes", render: (r) => txt(r.pictograms) },
-      { key: "ufi", label: "UFI", render: (r) => txt(r.ufi) },
-      { key: "src", label: "Source", render: (r) => txt(r.supplier_sds) },
+      { key: "piece", label: "Pièce", render: (r) => txt(r.piece) },
+      { key: "kind", label: "Type", render: (r) => txt(r.piece_kind) },
+      {
+        key: "sds",
+        label: "Fiche",
+        render: (r) => {
+          const f = byId(ctx, "art_sds", r.sds_id);
+          return f ? txt(f.code) : <Status tone="danger">à choisir</Status>;
+        },
+      },
+      {
+        key: "class",
+        label: "Classement",
+        render: (r) => {
+          const f = byId(ctx, "art_sds", r.sds_id);
+          if (!f) return "—";
+          return sdsNeedsUfi(f) ? (
+            <Status tone="warning">{`${txt(f.pictograms)} · ${txt(f.signal_word)}`}</Status>
+          ) : (
+            <Status tone="info">Sans pictogramme</Status>
+          );
+        },
+      },
+      {
+        key: "ufi",
+        label: "UFI",
+        render: (r) =>
+          sdsNeedsUfi(byId(ctx, "art_sds", r.sds_id)) ? (
+            r.ufi ? (
+              txt(r.ufi)
+            ) : (
+              <Status tone="warning">à obtenir</Status>
+            )
+          ) : (
+            "—"
+          ),
+      },
+      { key: "lot", label: "Lot", render: (r) => txt(r.lot) },
       {
         key: "checked",
         label: "Vérifiée",
@@ -535,6 +606,41 @@ export const ART_MODULES: Record<string, ModuleDef> = {
             <Status tone="warning">À vérifier</Status>
           ),
       },
+    ],
+  },
+  "/fiches-securite": {
+    table: "art_sds",
+    pole: "Catalogue & fabrication",
+    title: "Fiches de sécurité des parfums",
+    addLabel: "Nouvelle fiche",
+    description:
+      "Rubrique 2.2 des fiches de données de sécurité (FDS) de vos parfums, une fiche par parfum et par taux dans la cire. Les étiquettes CLP s'en servent.",
+    needs: ["art_materials"],
+    kpis: ({ rows }) => [
+      { label: "Fiches", value: String(rows.length) },
+      {
+        label: "Avec pictogramme (UFI)",
+        value: String(rows.filter((r) => sdsNeedsUfi(r)).length),
+        tone: "warning",
+      },
+    ],
+    cols: () => [
+      { key: "code", label: "ID", render: (r) => txt(r.code) },
+      { key: "scent", label: "Parfum", render: (r) => txt(r.scent) },
+      { key: "rate", label: "Taux", render: (r) => txt(r.rate) },
+      { key: "sup", label: "Fournisseur", render: (r) => txt(r.supplier) },
+      { key: "pict", label: "Pictogrammes", render: (r) => txt(r.pictograms) },
+      {
+        key: "h",
+        label: "Mentions H",
+        render: (r) =>
+          txt(
+            String(r.hazard_statements ?? "")
+              .match(/H\d{3}/g)
+              ?.join(", "),
+          ),
+      },
+      { key: "class", label: "Classement", render: (r) => txt(r.classification) },
     ],
   },
   /* ───────────── Stock ───────────── */
@@ -1092,6 +1198,12 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [labelView, setLabelView] = useState<ArtRow | null>(null);
+  const settingsQ = useQuery({
+    queryKey: ["art-settings", company.id],
+    queryFn: () => readSettings({ data: { companyId: company.id } }),
+    enabled: def.table === "art_labels",
+  });
   const all = useMemo(() => {
     const base = main.data ?? [];
     if (!def.view) return base;
@@ -1244,6 +1356,17 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
             </Button>
           </>
         )}
+        {def.table === "art_labels" && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Voir le texte de l'étiquette"
+            aria-label="Voir le texte de l'étiquette"
+            onClick={() => setLabelView(r)}
+          >
+            <FileText />
+          </Button>
+        )}
         {def.table === "art_reservations" &&
           r.kind === "Précommande" &&
           !r.order_id &&
@@ -1356,6 +1479,45 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
           <DataTable rows={rows} cols={[...def.cols(ctx), actionCol]} />
         )}
       </Panel>
+      <Dialog open={labelView !== null} onOpenChange={(o) => !o && setLabelView(null)}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Étiquette : {txt(labelView?.piece)}</DialogTitle>
+            <DialogDescription>
+              Texte à coller sur l'emballage, avec les pictogrammes indiqués. Vérifiez-le avec la
+              fiche de sécurité du fournisseur.
+            </DialogDescription>
+          </DialogHeader>
+          {labelView &&
+            settingsQ.data &&
+            (() => {
+              const text = labelText(
+                labelView,
+                byId(ctx, "art_sds", labelView.sds_id),
+                settingsQ.data,
+              );
+              return (
+                <>
+                  <pre className="whitespace-pre-wrap rounded-md border bg-muted/40 p-4 text-xs leading-relaxed">
+                    {text}
+                  </pre>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(text);
+                        setNotice("Texte de l'étiquette copié.");
+                      }}
+                    >
+                      <ClipboardCopy /> Copier le texte
+                    </Button>
+                    <Button onClick={() => setLabelView(null)}>Fermer</Button>
+                  </div>
+                </>
+              );
+            })()}
+        </DialogContent>
+      </Dialog>
       <Dialog open={editing !== undefined} onOpenChange={(o) => !o && setEditing(undefined)}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader>

@@ -136,6 +136,10 @@ const settingsSchema = company.extend({
     .nullable(),
   public_enabled: z.boolean(),
   invoice_footer: z.string().max(500),
+  maker_name: z.string().max(200),
+  maker_address: z.string().max(300),
+  candle_instructions: z.string().max(1000),
+  melt_instructions: z.string().max(1000),
 });
 
 export const saveArtSettings = createServerFn({ method: "POST" })

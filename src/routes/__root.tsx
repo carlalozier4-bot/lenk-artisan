@@ -148,7 +148,7 @@ function ApplicationShell() {
   const { session } = useSession();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const publicPage = location.pathname === "/" || location.pathname.startsWith("/auth") || location.pathname === "/onboarding" || location.pathname === "/client-portal" || location.pathname === "/espace-locataire" || location.pathname === "/espace-proprietaire" || location.pathname === "/espace-client" || location.pathname === "/suivi" || location.pathname === "/signer" || location.pathname === "/sejour" || location.pathname === "/reserver" || location.pathname === "/rejoindre" || location.pathname === "/mon-espace" || location.pathname === "/cgu" || location.pathname === "/tarifs";
+  const publicPage = location.pathname === "/" || location.pathname.startsWith("/auth") || location.pathname === "/onboarding" || location.pathname === "/client-portal" || location.pathname === "/espace-locataire" || location.pathname === "/espace-proprietaire" || location.pathname === "/espace-client" || location.pathname === "/suivi" || location.pathname === "/signer" || location.pathname === "/sejour" || location.pathname === "/reserver" || location.pathname === "/rejoindre" || location.pathname === "/mon-espace" || location.pathname === "/cgu" || location.pathname === "/tarifs" || location.pathname === "/precommande";
   const demo = location.search.demo === true;
   // Pendant la déconnexion on masque l'application : sans session elle s'afficherait un instant en mode démonstration.
   const [signingOut,setSigningOut]=useState(false);

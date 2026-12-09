@@ -65,6 +65,7 @@ import { Route as EtiquettesClpRouteImport } from './routes/etiquettes-clp'
 import { Route as ExtrasSejoursRouteImport } from './routes/extras-sejours'
 import { Route as FabricationRouteImport } from './routes/fabrication'
 import { Route as FacturesRouteImport } from './routes/factures'
+import { Route as FichesSecuriteRouteImport } from './routes/fiches-securite'
 import { Route as FiscaliteRouteImport } from './routes/fiscalite'
 import { Route as GarantiesRouteImport } from './routes/garanties'
 import { Route as GestionParcRouteImport } from './routes/gestion-parc'
@@ -97,6 +98,7 @@ import { Route as PlanningRouteImport } from './routes/planning'
 import { Route as PointageRouteImport } from './routes/pointage'
 import { Route as PointagesDirectRouteImport } from './routes/pointages-direct'
 import { Route as PointsEtapeRouteImport } from './routes/points-etape'
+import { Route as PrecommandeRouteImport } from './routes/precommande'
 import { Route as PrestationsRouteImport } from './routes/prestations'
 import { Route as PretsCourtoisieRouteImport } from './routes/prets-courtoisie'
 import { Route as ProspectsRouteImport } from './routes/prospects'
@@ -440,6 +442,11 @@ const FacturesRoute = FacturesRouteImport.update({
   path: '/factures',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FichesSecuriteRoute = FichesSecuriteRouteImport.update({
+  id: '/fiches-securite',
+  path: '/fiches-securite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FiscaliteRoute = FiscaliteRouteImport.update({
   id: '/fiscalite',
   path: '/fiscalite',
@@ -598,6 +605,11 @@ const PointagesDirectRoute = PointagesDirectRouteImport.update({
 const PointsEtapeRoute = PointsEtapeRouteImport.update({
   id: '/points-etape',
   path: '/points-etape',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrecommandeRoute = PrecommandeRouteImport.update({
+  id: '/precommande',
+  path: '/precommande',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrestationsRoute = PrestationsRouteImport.update({
@@ -974,6 +986,7 @@ export interface FileRoutesByFullPath {
   '/extras-sejours': typeof ExtrasSejoursRoute
   '/fabrication': typeof FabricationRoute
   '/factures': typeof FacturesRoute
+  '/fiches-securite': typeof FichesSecuriteRoute
   '/fiscalite': typeof FiscaliteRoute
   '/garanties': typeof GarantiesRoute
   '/gestion-parc': typeof GestionParcRoute
@@ -1006,6 +1019,7 @@ export interface FileRoutesByFullPath {
   '/pointage': typeof PointageRoute
   '/pointages-direct': typeof PointagesDirectRoute
   '/points-etape': typeof PointsEtapeRoute
+  '/precommande': typeof PrecommandeRoute
   '/prestations': typeof PrestationsRoute
   '/prets-courtoisie': typeof PretsCourtoisieRoute
   '/prospects': typeof ProspectsRoute
@@ -1126,6 +1140,7 @@ export interface FileRoutesByTo {
   '/extras-sejours': typeof ExtrasSejoursRoute
   '/fabrication': typeof FabricationRoute
   '/factures': typeof FacturesRoute
+  '/fiches-securite': typeof FichesSecuriteRoute
   '/fiscalite': typeof FiscaliteRoute
   '/garanties': typeof GarantiesRoute
   '/gestion-parc': typeof GestionParcRoute
@@ -1158,6 +1173,7 @@ export interface FileRoutesByTo {
   '/pointage': typeof PointageRoute
   '/pointages-direct': typeof PointagesDirectRoute
   '/points-etape': typeof PointsEtapeRoute
+  '/precommande': typeof PrecommandeRoute
   '/prestations': typeof PrestationsRoute
   '/prets-courtoisie': typeof PretsCourtoisieRoute
   '/prospects': typeof ProspectsRoute
@@ -1280,6 +1296,7 @@ export interface FileRoutesById {
   '/extras-sejours': typeof ExtrasSejoursRoute
   '/fabrication': typeof FabricationRoute
   '/factures': typeof FacturesRoute
+  '/fiches-securite': typeof FichesSecuriteRoute
   '/fiscalite': typeof FiscaliteRoute
   '/garanties': typeof GarantiesRoute
   '/gestion-parc': typeof GestionParcRoute
@@ -1312,6 +1329,7 @@ export interface FileRoutesById {
   '/pointage': typeof PointageRoute
   '/pointages-direct': typeof PointagesDirectRoute
   '/points-etape': typeof PointsEtapeRoute
+  '/precommande': typeof PrecommandeRoute
   '/prestations': typeof PrestationsRoute
   '/prets-courtoisie': typeof PretsCourtoisieRoute
   '/prospects': typeof ProspectsRoute
@@ -1434,6 +1452,7 @@ export interface FileRouteTypes {
     | '/extras-sejours'
     | '/fabrication'
     | '/factures'
+    | '/fiches-securite'
     | '/fiscalite'
     | '/garanties'
     | '/gestion-parc'
@@ -1466,6 +1485,7 @@ export interface FileRouteTypes {
     | '/pointage'
     | '/pointages-direct'
     | '/points-etape'
+    | '/precommande'
     | '/prestations'
     | '/prets-courtoisie'
     | '/prospects'
@@ -1586,6 +1606,7 @@ export interface FileRouteTypes {
     | '/extras-sejours'
     | '/fabrication'
     | '/factures'
+    | '/fiches-securite'
     | '/fiscalite'
     | '/garanties'
     | '/gestion-parc'
@@ -1618,6 +1639,7 @@ export interface FileRouteTypes {
     | '/pointage'
     | '/pointages-direct'
     | '/points-etape'
+    | '/precommande'
     | '/prestations'
     | '/prets-courtoisie'
     | '/prospects'
@@ -1739,6 +1761,7 @@ export interface FileRouteTypes {
     | '/extras-sejours'
     | '/fabrication'
     | '/factures'
+    | '/fiches-securite'
     | '/fiscalite'
     | '/garanties'
     | '/gestion-parc'
@@ -1771,6 +1794,7 @@ export interface FileRouteTypes {
     | '/pointage'
     | '/pointages-direct'
     | '/points-etape'
+    | '/precommande'
     | '/prestations'
     | '/prets-courtoisie'
     | '/prospects'
@@ -1893,6 +1917,7 @@ export interface RootRouteChildren {
   ExtrasSejoursRoute: typeof ExtrasSejoursRoute
   FabricationRoute: typeof FabricationRoute
   FacturesRoute: typeof FacturesRoute
+  FichesSecuriteRoute: typeof FichesSecuriteRoute
   FiscaliteRoute: typeof FiscaliteRoute
   GarantiesRoute: typeof GarantiesRoute
   GestionParcRoute: typeof GestionParcRoute
@@ -1925,6 +1950,7 @@ export interface RootRouteChildren {
   PointageRoute: typeof PointageRoute
   PointagesDirectRoute: typeof PointagesDirectRoute
   PointsEtapeRoute: typeof PointsEtapeRoute
+  PrecommandeRoute: typeof PrecommandeRoute
   PrestationsRoute: typeof PrestationsRoute
   PretsCourtoisieRoute: typeof PretsCourtoisieRoute
   ProspectsRoute: typeof ProspectsRoute
@@ -2383,6 +2409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FacturesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/fiches-securite': {
+      id: '/fiches-securite'
+      path: '/fiches-securite'
+      fullPath: '/fiches-securite'
+      preLoaderRoute: typeof FichesSecuriteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/fiscalite': {
       id: '/fiscalite'
       path: '/fiscalite'
@@ -2605,6 +2638,13 @@ declare module '@tanstack/react-router' {
       path: '/points-etape'
       fullPath: '/points-etape'
       preLoaderRoute: typeof PointsEtapeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/precommande': {
+      id: '/precommande'
+      path: '/precommande'
+      fullPath: '/precommande'
+      preLoaderRoute: typeof PrecommandeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prestations': {
@@ -3119,6 +3159,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExtrasSejoursRoute: ExtrasSejoursRoute,
   FabricationRoute: FabricationRoute,
   FacturesRoute: FacturesRoute,
+  FichesSecuriteRoute: FichesSecuriteRoute,
   FiscaliteRoute: FiscaliteRoute,
   GarantiesRoute: GarantiesRoute,
   GestionParcRoute: GestionParcRoute,
@@ -3151,6 +3192,7 @@ const rootRouteChildren: RootRouteChildren = {
   PointageRoute: PointageRoute,
   PointagesDirectRoute: PointagesDirectRoute,
   PointsEtapeRoute: PointsEtapeRoute,
+  PrecommandeRoute: PrecommandeRoute,
   PrestationsRoute: PrestationsRoute,
   PretsCourtoisieRoute: PretsCourtoisieRoute,
   ProspectsRoute: ProspectsRoute,

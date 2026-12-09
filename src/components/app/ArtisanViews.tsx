@@ -25,6 +25,7 @@ import {
   monthPoint,
   nowActions,
   pour,
+  pourByWeight,
   prevMonthKey,
   productLabel,
   materialLabel,
@@ -601,7 +602,9 @@ export function ArtisanCalculator({ company }: { company: Company }) {
     dyePct: 0,
     units: 3,
     lossPct: 5,
+    targetG: 25,
   });
+  const [mode, setMode] = useState<"bougie" | "fondant">("bougie");
   const [target, setTarget] = useState({
     product: "",
     wax: "",
@@ -610,7 +613,7 @@ export function ArtisanCalculator({ company }: { company: Company }) {
     part: "Bougie",
   });
   const [msg, setMsg] = useState("");
-  const res = pour(v);
+  const res = mode === "bougie" ? pour(v) : pourByWeight(v);
   const field = (k: keyof typeof v, label: string, hint: string, step = "0.01") => (
     <div>
       <Label htmlFor={`calc-${k}`}>{label}</Label>
@@ -696,18 +699,56 @@ export function ArtisanCalculator({ company }: { company: Company }) {
         description="Cire, parfum et colorant à peser. Pour le volume, remplissez le moule d'eau et mesurez-la : c'est le chiffre le plus juste."
       />
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Ce que vous coulez">
+        <Panel
+          title="Ce que vous coulez"
+          actions={
+            <div role="radiogroup" aria-label="Type de coulée" className="flex gap-1">
+              {(["bougie", "fondant"] as const).map((m) => (
+                <Button
+                  key={m}
+                  type="button"
+                  size="sm"
+                  variant={mode === m ? "default" : "outline"}
+                  role="radio"
+                  aria-checked={mode === m}
+                  onClick={() => {
+                    setMode(m);
+                    setTarget((t) => ({ ...t, part: m === "bougie" ? "Bougie" : "Fondants" }));
+                  }}
+                >
+                  {m === "bougie" ? "Bougie (volume du moule)" : "Fondant (poids visé)"}
+                </Button>
+              ))}
+            </div>
+          }
+        >
           <div className="grid gap-4 p-5 sm:grid-cols-2">
-            {field("waterMl", "Volume d'eau du moule (ml)", "Un exemplaire", "1")}
-            {field(
-              "density",
-              "Densité de la cire",
-              "0,86 à 0,92 pour la plupart des cires végétales",
+            {mode === "bougie" ? (
+              <>
+                {field(
+                  "waterMl",
+                  "Volume d'eau du moule (ml)",
+                  "Un exemplaire : remplissez le moule d'eau et pesez-la (1 g = 1 ml)",
+                  "1",
+                )}
+                {field(
+                  "density",
+                  "Densité de la cire",
+                  "0,86 à 0,92 pour la plupart des cires végétales (0,9 par défaut)",
+                )}
+              </>
+            ) : (
+              field(
+                "targetG",
+                "Poids visé par fondant (g)",
+                "Cire + parfum : 25 g par défaut",
+                "0.5",
+              )
             )}
             {field(
               "fragrancePct",
-              "Parfum (% du poids de cire)",
-              "Respectez le maximum de la fiche du parfum",
+              mode === "bougie" ? "Parfum (% du poids de cire)" : "Parfum (% du poids du fondant)",
+              "Respectez le maximum IFRA de la fiche du parfum (cire coco : 5 à 12 %)",
             )}
             {field("dyePct", "Colorant (%)", "0 si vous ne colorez pas")}
             {field("units", "Exemplaires à couler", "", "1")}
@@ -897,6 +938,12 @@ export function ArtisanSettingsPanel({ company }: { company: Company }) {
             "Signature (factures)",
             "Ex. Artisanat d'art · Créations lumineuses et parfumées",
           )}
+          {text("maker_name", "Prénom et nom de l'artisane", "Apparaît sur les étiquettes CLP")}
+          {text(
+            "maker_address",
+            "Adresse (étiquettes CLP)",
+            "Obligatoire sur les étiquettes des produits parfumés",
+          )}
           {date("sales_start_on", "Date de début des ventes")}
           {number("start_budget", "Budget de départ (€)", "À ne pas dépasser")}
           {number("monthly_net_goal", "Objectif de revenu net mensuel (€)")}
@@ -965,6 +1012,46 @@ export function ArtisanSettingsPanel({ company }: { company: Company }) {
               "Vide : l'e-mail de l'entreprise",
             )}
             <div>
+              <Label htmlFor="s-candle">Consignes bougie (étiquettes, NF EN 15494)</Label>
+              <Textarea
+                id="s-candle"
+                className="mt-1"
+                rows={3}
+                value={form.candle_instructions}
+                onChange={(e) => set("candle_instructions", e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="s-melt">Consignes fondant (étiquettes)</Label>
+              <Textarea
+                id="s-melt"
+                className="mt-1"
+                rows={2}
+                value={form.melt_instructions}
+                onChange={(e) => set("melt_instructions", e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="s-candle">Consignes bougie (étiquettes, NF EN 15494)</Label>
+              <Textarea
+                id="s-candle"
+                className="mt-1"
+                rows={3}
+                value={form.candle_instructions}
+                onChange={(e) => set("candle_instructions", e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="s-melt">Consignes fondant (étiquettes)</Label>
+              <Textarea
+                id="s-melt"
+                className="mt-1"
+                rows={2}
+                value={form.melt_instructions}
+                onChange={(e) => set("melt_instructions", e.target.value)}
+              />
+            </div>
+            <div>
               <Label htmlFor="s-footer">Pied de facture</Label>
               <Textarea
                 id="s-footer"
@@ -1015,6 +1102,8 @@ export function ArtisanSettingsPanel({ company }: { company: Company }) {
               >
                 <ClipboardCopy /> {copied ? "Copiée ✓" : "Copier"}
               </Button>
+              <p className="mt-2 font-medium">Formulaire à partager en bio Instagram et TikTok :</p>
+              <code className="break-all">{`${origin}/precommande?b=${form.public_slug}`}</code>
               <p className="mt-1 text-muted-foreground">
                 GET : stock restant · POST (JSON) :{" "}
                 {"{ coffret, quantite, prenom, email, pour, message, options }"}, ou type « attente
