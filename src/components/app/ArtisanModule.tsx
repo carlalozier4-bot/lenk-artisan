@@ -621,6 +621,38 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       },
     ],
   },
+  "/retractations": {
+    table: "art_withdrawals",
+    pole: "Ventes",
+    title: "Rétractations",
+    addLabel: "Saisir une rétractation",
+    description:
+      "Demandes de rétractation reçues en ligne (bouton « Me rétracter » de votre site). La cliente reçoit un accusé de réception tout de suite. Remboursez sous 14 jours avec un avoir (onglet Commandes ou Devis & factures).",
+    defaults: { status: "Reçue" },
+    kpis: ({ rows }) => [
+      { label: "À traiter", value: String(rows.filter((r) => r.status === "Reçue" || r.status === "Produit retourné").length), tone: "warning" },
+      { label: "Remboursées", value: String(rows.filter((r) => r.status === "Remboursée").length) },
+    ],
+    cols: () => [
+      { key: "ref", label: "Réf.", render: (r) => txt(r.ref) },
+      { key: "date", label: "Reçue le", render: (r) => aday(String(r.created_at ?? "").slice(0, 10)) },
+      { key: "who", label: "Cliente", render: (r) => txt([r.first_name, r.last_name].filter(Boolean).join(" ") || r.email) },
+      { key: "order", label: "Commande", render: (r) => txt(r.order_ref) },
+      { key: "items", label: "Produits", render: (r) => txt(r.items) },
+      {
+        key: "limit",
+        label: "Rembourser avant",
+        render: (r) => {
+          const d = new Date(String(r.created_at ?? ""));
+          if (Number.isNaN(d.getTime())) return "—";
+          d.setDate(d.getDate() + 14);
+          return aday(d.toISOString().slice(0, 10));
+        },
+      },
+      { key: "ack", label: "Accusé envoyé", render: (r) => (r.ack_sent_at ? "oui" : <Status tone="warning">non</Status>) },
+      { key: "status", label: "Statut", render: (r) => badge(r.status) },
+    ],
+  },
   "/mes-creations": {
     table: "art_pieces",
     pole: "Catalogue & fabrication",

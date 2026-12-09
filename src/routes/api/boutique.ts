@@ -56,6 +56,20 @@ async function post(request: Request) {
   if (typeof p !== "object" || p === null || Array.isArray(p))
     return json({ ok: false, raison: "erreur" }, 400);
   const s = await db();
+  if (p["type"] === "retractation") {
+    const { data: w, error: we } = await s.rpc("art_public_withdraw", { p_slug: slug, p });
+    if (we) return json({ ok: false, raison: "erreur" }, 500);
+    const wr = w as { ok: boolean; id?: string };
+    if (wr.ok && wr.id) {
+      try {
+        const { notifyArtWithdrawal } = await import("@/lib/artisan-mail.server");
+        await notifyArtWithdrawal(s as never, wr.id);
+      } catch (e) {
+        console.error("[boutique] accusé de rétractation non envoyé", e);
+      }
+    }
+    return json(w, wr.ok ? 200 : 409);
+  }
   const { data, error } = await s.rpc("art_public_submit", { p_slug: slug, p });
   if (error) return json({ ok: false, raison: "erreur" }, 500);
   const res = data as { ok: boolean; id?: string; type?: string };

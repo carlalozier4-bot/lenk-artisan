@@ -25,7 +25,8 @@ export type ArtTable =
   | "art_tasks"
   | "art_milestones"
   | "art_documents"
-  | "art_pieces";
+  | "art_pieces"
+  | "art_withdrawals";
 
 export const ART_TABLES: readonly ArtTable[] = [
   "art_customers",
@@ -49,6 +50,7 @@ export const ART_TABLES: readonly ArtTable[] = [
   "art_milestones",
   "art_documents",
   "art_pieces",
+  "art_withdrawals",
 ];
 export const isArtTable = (v: unknown): v is ArtTable =>
   typeof v === "string" && (ART_TABLES as readonly string[]).includes(v);
@@ -293,6 +295,10 @@ export type ArtKey =
   | "weight_g"
   | "last_reminder_on"
   | "reminder_count"
+  | "items"
+  | "received_on"
+  | "ack_sent_at"
+  | "refunded_on"
   | "wick"
   | "wished_on";
 export type ArtRow = { id: string } & Partial<Record<ArtKey, ArtCell>>;
@@ -890,6 +896,25 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
     { key: "notes", label: "Notes", kind: "textarea" },
   ],
   art_documents: [],
+  art_withdrawals: [
+    {
+      key: "status",
+      label: "Statut",
+      kind: "select",
+      options: ["Reçue", "Produit retourné", "Remboursée", "Refusée (hors délai ou sur mesure)"],
+      required: true,
+    },
+    { key: "first_name", label: "Prénom", kind: "text" },
+    { key: "last_name", label: "Nom", kind: "text" },
+    { key: "email", label: "E-mail", kind: "text", required: true },
+    { key: "order_ref", label: "N° de commande ou de facture", kind: "text" },
+    { key: "items", label: "Produits concernés", kind: "text" },
+    { key: "ordered_on", label: "Commandé le", kind: "date" },
+    { key: "received_on", label: "Reçu le", kind: "date" },
+    { key: "refunded_on", label: "Remboursée le", kind: "date" },
+    { key: "message", label: "Message de la cliente", kind: "textarea" },
+    { key: "note", label: "Note interne", kind: "textarea" },
+  ],
   art_pieces: [
     { key: "kind", label: "Type", kind: "select", options: ["Bougie", "Fondant", "Autre"], required: true },
     { key: "name", label: "Nom", kind: "text", required: true, hint: "Ex. Rideau rouge : pivoine" },
@@ -968,6 +993,7 @@ export const ART_ORDER: Record<ArtTable, [string, boolean]> = {
   art_milestones: ["due_on", true],
   art_documents: ["issued_on", false],
   art_pieces: ["name", true],
+  art_withdrawals: ["created_at", false],
 };
 
 /* ---------- Réglages ---------- */

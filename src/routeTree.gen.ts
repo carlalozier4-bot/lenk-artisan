@@ -115,6 +115,8 @@ import { Route as ReseauxSociauxRouteImport } from './routes/reseaux-sociaux'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as ReservationsSiteRouteImport } from './routes/reservations-site'
 import { Route as ReserverRouteImport } from './routes/reserver'
+import { Route as RetractationRouteImport } from './routes/retractation'
+import { Route as RetractationsRouteImport } from './routes/retractations'
 import { Route as ReversementsRouteImport } from './routes/reversements'
 import { Route as SaisonsRouteImport } from './routes/saisons'
 import { Route as SalariesRouteImport } from './routes/salaries'
@@ -694,6 +696,16 @@ const ReserverRoute = ReserverRouteImport.update({
   path: '/reserver',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RetractationRoute = RetractationRouteImport.update({
+  id: '/retractation',
+  path: '/retractation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RetractationsRoute = RetractationsRouteImport.update({
+  id: '/retractations',
+  path: '/retractations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReversementsRoute = ReversementsRouteImport.update({
   id: '/reversements',
   path: '/reversements',
@@ -1048,6 +1060,8 @@ export interface FileRoutesByFullPath {
   '/reservations': typeof ReservationsRoute
   '/reservations-site': typeof ReservationsSiteRoute
   '/reserver': typeof ReserverRoute
+  '/retractation': typeof RetractationRoute
+  '/retractations': typeof RetractationsRoute
   '/reversements': typeof ReversementsRoute
   '/saisons': typeof SaisonsRoute
   '/salaries': typeof SalariesRoute
@@ -1204,6 +1218,8 @@ export interface FileRoutesByTo {
   '/reservations': typeof ReservationsRoute
   '/reservations-site': typeof ReservationsSiteRoute
   '/reserver': typeof ReserverRoute
+  '/retractation': typeof RetractationRoute
+  '/retractations': typeof RetractationsRoute
   '/reversements': typeof ReversementsRoute
   '/saisons': typeof SaisonsRoute
   '/salaries': typeof SalariesRoute
@@ -1362,6 +1378,8 @@ export interface FileRoutesById {
   '/reservations': typeof ReservationsRoute
   '/reservations-site': typeof ReservationsSiteRoute
   '/reserver': typeof ReserverRoute
+  '/retractation': typeof RetractationRoute
+  '/retractations': typeof RetractationsRoute
   '/reversements': typeof ReversementsRoute
   '/saisons': typeof SaisonsRoute
   '/salaries': typeof SalariesRoute
@@ -1520,6 +1538,8 @@ export interface FileRouteTypes {
     | '/reservations'
     | '/reservations-site'
     | '/reserver'
+    | '/retractation'
+    | '/retractations'
     | '/reversements'
     | '/saisons'
     | '/salaries'
@@ -1676,6 +1696,8 @@ export interface FileRouteTypes {
     | '/reservations'
     | '/reservations-site'
     | '/reserver'
+    | '/retractation'
+    | '/retractations'
     | '/reversements'
     | '/saisons'
     | '/salaries'
@@ -1833,6 +1855,8 @@ export interface FileRouteTypes {
     | '/reservations'
     | '/reservations-site'
     | '/reserver'
+    | '/retractation'
+    | '/retractations'
     | '/reversements'
     | '/saisons'
     | '/salaries'
@@ -1991,6 +2015,8 @@ export interface RootRouteChildren {
   ReservationsRoute: typeof ReservationsRoute
   ReservationsSiteRoute: typeof ReservationsSiteRoute
   ReserverRoute: typeof ReserverRoute
+  RetractationRoute: typeof RetractationRoute
+  RetractationsRoute: typeof RetractationsRoute
   ReversementsRoute: typeof ReversementsRoute
   SaisonsRoute: typeof SaisonsRoute
   SalariesRoute: typeof SalariesRoute
@@ -2785,6 +2811,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReserverRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/retractation': {
+      id: '/retractation'
+      path: '/retractation'
+      fullPath: '/retractation'
+      preLoaderRoute: typeof RetractationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/retractations': {
+      id: '/retractations'
+      path: '/retractations'
+      fullPath: '/retractations'
+      preLoaderRoute: typeof RetractationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reversements': {
       id: '/reversements'
       path: '/reversements'
@@ -3249,6 +3289,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReservationsRoute: ReservationsRoute,
   ReservationsSiteRoute: ReservationsSiteRoute,
   ReserverRoute: ReserverRoute,
+  RetractationRoute: RetractationRoute,
+  RetractationsRoute: RetractationsRoute,
   ReversementsRoute: ReversementsRoute,
   SaisonsRoute: SaisonsRoute,
   SalariesRoute: SalariesRoute,

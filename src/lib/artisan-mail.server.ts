@@ -306,3 +306,31 @@ export async function sendArtReminders(db: ArtDb, companyId: string): Promise<nu
   }
   return sent;
 }
+
+/** Rétractation en ligne : accusé de réception à la cliente (support durable, sans délai) + alerte à l'artisane. */
+export async function notifyArtWithdrawal(db: ArtDb, withdrawalId: string) {
+  const { data: w } = await db.from("art_withdrawals").select("*").eq("id", withdrawalId).single();
+  if (!w) return;
+  const r = w as Record<string, unknown>;
+  const companyId = String(r["company_id"]);
+  const [settings, company] = await Promise.all([readArtSettings(db, companyId), companyOf(db, companyId)]);
+  const marque = settings.trade_name || company.name;
+  const when = new Date(String(r["created_at"])).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" });
+  const line = (k: string, v: unknown) => (v ? `${k} : ${String(v)}\n` : "");
+  const recap = `${line("Référence", r["ref"])}${line("Commande ou facture", r["order_ref"])}${line("Produits", r["items"])}${line("Commandé le", r["ordered_on"])}${line("Reçu le", r["received_on"])}${line("Nom", [r["first_name"], r["last_name"]].filter(Boolean).join(" "))}${line("E-mail", r["email"])}${line("Message", r["message"])}`;
+  await sendEmail({
+    to: String(r["email"]),
+    fromName: marque,
+    replyTo: company.reply_to_email || company.email || undefined,
+    subject: `${marque} · accusé de réception de votre rétractation ${String(r["ref"])}`,
+    text: `Bonjour ${String(r["first_name"] ?? "")},\n\nNous avons bien reçu votre demande de rétractation le ${when}.\n\n${recap}\nRenvoyez le produit complet, non utilisé et dans son emballage d'origine, dans les 14 jours, à l'adresse indiquée dans nos conditions générales de vente. Le remboursement intervient dans les 14 jours suivant votre demande, et au plus tard à réception du produit.\n\nConservez cet e-mail : il vaut accusé de réception.\n\n${marque}`,
+  });
+  await db.from("art_withdrawals").update({ ack_sent_at: new Date().toISOString() }).eq("id", withdrawalId);
+  const to = await ownerEmail(db, companyId, settings.notify_email);
+  if (to)
+    await sendEmail({
+      to,
+      subject: `${marque} : demande de rétractation ${String(r["ref"])}`,
+      text: `Une cliente se rétracte.\n\n${recap}\nÀ traiter : ${siteOrigin()}/retractations`,
+    });
+}
