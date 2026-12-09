@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ import {
   convertReservation,
   createQuoteFromRequest,
   deleteArt,
+  generateArtLabels,
   getArtSettings,
   listArt,
   listArtView,
@@ -1087,7 +1089,7 @@ export const ART_MODULES: Record<string, ModuleDef> = {
     title: "Points d'étape",
     addLabel: "Nouveau point d'étape",
     description:
-      "Vos critères d'arrêt ou de développement : à chaque date, le nombre d'exemplaires vendus visé (cumul) et la décision prévue. Le suivi s'affiche sur le tableau de bord.",
+      "Vos rendez-vous avec vous-même pour décider sans vous mentir : « au 3e mois, si j'ai vendu au moins 30 coffrets, je continue ; sinon je change de prix ou de produit ». Le logiciel compte les ventes et vous dit, à chaque date, si l'objectif est atteint (tableau de bord « Mon mois »).",
     cols: () => [
       { key: "label", label: "Étape", render: (r) => txt(r.label) },
       { key: "due", label: "Date", render: (r) => aday(r.due_on) },
@@ -1225,7 +1227,8 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
     mailInvoice = useServerFn(sendArtInvoiceFn),
     convert = useServerFn(convertReservation),
     quoteFrom = useServerFn(createQuoteFromRequest),
-    payLink = useServerFn(artOrderPaymentLink);
+    payLink = useServerFn(artOrderPaymentLink),
+    genLabels = useServerFn(generateArtLabels);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const main = useQuery({
@@ -1523,14 +1526,32 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
         title={def.title}
         description={def.description}
         actions={
-          <Button
-            onClick={() => {
-              setError("");
-              setEditing(def.defaults ? ({ ...def.defaults } as unknown as ArtRow) : null);
-            }}
-          >
-            <Plus /> {def.addLabel}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {def.table === "art_labels" && (
+              <Button
+                variant="outline"
+                disabled={working !== ""}
+                onClick={() =>
+                  void run("gen-labels", async () => {
+                    const x = await genLabels({ data: { companyId: company.id } });
+                    return x.added || x.lots
+                      ? `${x.added} étiquette${x.added > 1 ? "s" : ""} créée${x.added > 1 ? "s" : ""} depuis « Mes bougies & fondants », ${x.lots} n° de lot ajouté${x.lots > 1 ? "s" : ""}.${x.noSds ? ` ${x.noSds} sans fiche de sécurité : reliez-la dans Mes bougies & fondants.` : ""}`
+                      : "Tout est à jour : chaque bougie et chaque fondant a déjà son étiquette.";
+                  })
+                }
+              >
+                <Sparkles /> Remplir automatiquement
+              </Button>
+            )}
+            <Button
+              onClick={() => {
+                setError("");
+                setEditing(def.defaults ? ({ ...def.defaults } as unknown as ArtRow) : null);
+              }}
+            >
+              <Plus /> {def.addLabel}
+            </Button>
+          </div>
         }
       />
       {def.notice}

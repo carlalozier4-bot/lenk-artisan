@@ -461,3 +461,47 @@ export const artOrderPaymentLink = createServerFn({ method: "POST" })
     const { orderCheckout } = await import("./artisan-stripe.server");
     return { url: await orderCheckout(db(context), data.companyId, data.orderId, data.origin) };
   });
+
+/**
+ * Étiquettes CLP en un clic : une étiquette par bougie / fondant de « Mes bougies & fondants » qui n'en a pas encore
+ * (nom, type, coffret, fiche de sécurité), et le dernier lot prêt du coffret recopié sur les étiquettes sans lot.
+ */
+export const generateArtLabels = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.parse(v))
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    const [pieces, labels, batches] = await Promise.all([
+      s.from("art_pieces").select("*").eq("company_id", data.companyId),
+      s.from("art_labels").select("*").eq("company_id", data.companyId),
+      s.from("art_batches").select("ref,product_id,made_on,ready").eq("company_id", data.companyId).eq("ready", true).order("made_on", { ascending: false }),
+    ]);
+    const norm = (x: unknown) => String(x ?? "").toLowerCase().replace(/^(bougie|fondant)\s+/, "").replace(/\s+/g, " ").trim();
+    const have = new Set((labels.data ?? []).map((l: ArtRow) => norm(l.piece)));
+    const lastLot = new Map<string, string>();
+    for (const b of (batches.data ?? []) as ArtRow[]) if (b.product_id && !lastLot.has(String(b.product_id))) lastLot.set(String(b.product_id), String(b.ref));
+    const toAdd = ((pieces.data ?? []) as ArtRow[])
+      .filter((p) => p.on_sale !== false && (p.kind === "Bougie" || p.kind === "Fondant") && !have.has(norm(p.name)))
+      .map((p) => ({
+        company_id: data.companyId,
+        piece: `${String(p.kind)} ${String(p.name)}`,
+        piece_kind: p.kind,
+        product_id: p.product_id ?? null,
+        sds_id: p.sds_id ?? null,
+        lot: p.product_id ? (lastLot.get(String(p.product_id)) ?? "") : "",
+      }));
+    if (toAdd.length) {
+      const { error } = await s.from("art_labels").insert(toAdd);
+      if (error) throw new Error(friendlyArtError(error));
+    }
+    let lots = 0;
+    for (const l of (labels.data ?? []) as ArtRow[]) {
+      const lot = l.product_id ? lastLot.get(String(l.product_id)) : undefined;
+      if (lot && !l.lot) {
+        await s.from("art_labels").update({ lot }).eq("id", l.id);
+        lots++;
+      }
+    }
+    const noSds = toAdd.filter((x) => !x.sds_id).length;
+    return { added: toAdd.length, lots, noSds };
+  });

@@ -1432,3 +1432,50 @@ export function artProfile(tradeKeys: readonly string[] | null | undefined): Art
     rename: {},
   };
 }
+
+/* ---------- Calculateur « coffret complet » : coulée de toutes les pièces d'un coffret ---------- */
+export type BoxPourLine = {
+  id: string;
+  name: string;
+  kind: string;
+  mold: string;
+  scent: string;
+  material_id: string | null;
+  count: number;
+  volumeMl: number | null;
+  waxG: number;
+  fragranceG: number;
+};
+/**
+ * Pour N coffrets : chaque pièce (bougie, fondants) × nombre par coffret × N, volume d'eau du moule × densité de la cire,
+ * parfum au taux de la pièce (10 % par défaut), plus la perte. Une pièce sans volume de moule est signalée (volume null).
+ */
+export function boxPour(pieces: readonly ArtRow[], boxes: number, lossPct = 5, density = 0.9): { lines: BoxPourLine[]; waxG: number; fragranceG: number; missing: number } {
+  const loss = 1 + Math.max(0, lossPct) / 100;
+  const n = Math.max(0, Math.round(boxes));
+  const lines = pieces.map((p) => {
+    const vol = Number(p.mold_volume_ml) > 0 ? Number(p.mold_volume_ml) : null;
+    const rate = Number(p.scent_rate ?? 10) / 100;
+    const count = (Number(p.per_box) || 1) * n;
+    const total = vol ? vol * density * count * loss : 0;
+    const wax = total / (1 + rate);
+    return {
+      id: p.id,
+      name: s(p.name),
+      kind: s(p.kind),
+      mold: s(p.mold),
+      scent: s(p.scent),
+      material_id: (p.material_id as string | null) ?? null,
+      count,
+      volumeMl: vol,
+      waxG: Math.ceil(wax),
+      fragranceG: Math.ceil(wax * rate),
+    };
+  });
+  return {
+    lines,
+    waxG: lines.reduce((a, l) => a + l.waxG, 0),
+    fragranceG: lines.reduce((a, l) => a + l.fragranceG, 0),
+    missing: lines.filter((l) => l.volumeMl === null).length,
+  };
+}

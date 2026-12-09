@@ -24,3 +24,21 @@ describe("dictée et devis", () => {
     expect(docTotal(l, 10, 0)).toBe(265);
   });
 });
+
+import { boxPour } from "./artisan";
+describe("coffret complet", () => {
+  it("additionne la cire et le parfum de toutes les pièces", () => {
+    const r = boxPour(
+      [
+        { id: "a", name: "Bougie", kind: "Bougie", mold_volume_ml: 130, scent_rate: 10, per_box: 1 },
+        { id: "b", name: "Cœur", kind: "Fondant", mold_volume_ml: 10, scent_rate: 10, per_box: 4 },
+        { id: "c", name: "Feuille", kind: "Fondant", per_box: 2 },
+      ],
+      3,
+      0,
+    );
+    expect(r.lines[0]).toMatchObject({ count: 3, waxG: 320, fragranceG: 32 });
+    expect(r.lines[1]).toMatchObject({ count: 12, waxG: 99 });
+    expect(r.missing).toBe(1);
+  });
+});
