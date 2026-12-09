@@ -37,8 +37,19 @@ describe("coffret complet", () => {
       3,
       0,
     );
-    expect(r.lines[0]).toMatchObject({ count: 3, waxG: 320, fragranceG: 32 });
-    expect(r.lines[1]).toMatchObject({ count: 12, waxG: 99 });
+    expect(r.lines[0]).toMatchObject({ count: 3, waxG: 319.1, fragranceG: 31.9 });
+    expect(r.lines[1]).toMatchObject({ count: 12, waxG: 98.2 });
     expect(r.missing).toBe(1);
+  });
+});
+
+describe("fondant au poids (classeur)", () => {
+  it("25 g de gingembre à 3 % : 0,8 g de parfum, 24,3 g de cire", () => {
+    const r = boxPour([{ id: "g", name: "Gingembre", kind: "Fondant", weight_g: 25, scent_rate: 3, per_box: 1 }], 1, 0);
+    expect(r.lines[0]).toMatchObject({ fragranceG: 0.8, waxG: 24.3, byWeight: true });
+    const m = boxPour([{ id: "m", name: "Miel", kind: "Fondant", weight_g: 25, scent_rate: 4.9 }], 1, 0);
+    expect(m.lines[0]!.fragranceG).toBe(1.2);
+    const ro = boxPour([{ id: "r", name: "Rose", kind: "Fondant", weight_g: 25, scent_rate: 7 }], 1, 0);
+    expect(ro.lines[0]!.fragranceG).toBe(1.8);
   });
 });

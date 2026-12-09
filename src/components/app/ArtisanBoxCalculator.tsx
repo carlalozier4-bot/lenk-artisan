@@ -14,7 +14,7 @@ export function ArtisanBoxCalculator({ company }: { company: Company }) {
   const stock = refs.data?.art_material_stock ?? [];
   const [productId, setProductId] = useState("");
   const [boxes, setBoxes] = useState(3);
-  const [loss, setLoss] = useState(5);
+  const [loss, setLoss] = useState(10);
   const chosen =
     productId || String(products.find((p) => pieces.some((x) => x.product_id === p.id))?.id ?? "");
   const res = useMemo(
@@ -100,7 +100,7 @@ export function ArtisanBoxCalculator({ company }: { company: Company }) {
               { key: "count", label: "Nombre", align: "right", render: (l) => String(l.count) },
               {
                 key: "vol",
-                label: "Volume",
+                label: "Volume / poids",
                 align: "right",
                 render: (l) =>
                   l.volumeMl ? `${l.volumeMl} ml` : <Status tone="warning">à mesurer</Status>,

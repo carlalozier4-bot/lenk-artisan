@@ -632,7 +632,7 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       { label: "Fondants", value: String(rows.filter((r) => r.kind === "Fondant").length) },
       {
         label: "Moule à préciser",
-        value: String(rows.filter((r) => !r.mold || /préciser/.test(String(r.mold)) || !r.mold_volume_ml).length),
+        value: String(rows.filter((r) => !r.mold || /préciser/.test(String(r.mold)) || (!r.mold_volume_ml && !r.weight_g)).length),
         tone: "warning",
       },
     ],
@@ -648,6 +648,7 @@ export const ART_MODULES: Record<string, ModuleDef> = {
         render: (r) =>
           !r.mold || /préciser/.test(String(r.mold)) ? <Status tone="warning">à préciser</Status> : txt(r.mold),
       },
+      { key: "w", label: "Poids", align: "right", render: (r) => (r.weight_g ? `${num(r.weight_g)} g` : "—") },
       { key: "vol", label: "Volume", align: "right", render: (r) => (r.mold_volume_ml ? `${num(r.mold_volume_ml)} ml` : "—") },
       { key: "per", label: "Par coffret", align: "right", render: (r) => String(num(r.per_box) || 1) },
     ],

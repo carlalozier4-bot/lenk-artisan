@@ -289,6 +289,7 @@ export type ArtKey =
   | "per_box"
   | "mold_volume_ml"
   | "mold"
+  | "weight_g"
   | "wick"
   | "wished_on";
 export type ArtRow = { id: string } & Partial<Record<ArtKey, ArtCell>>;
@@ -894,6 +895,7 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
     { key: "scent_rate", label: "Parfum (%)", kind: "decimal", hint: "Ex. 10" },
     { key: "sds_id", label: "Fiche de sécurité", kind: "ref", ref: SDS },
     { key: "mold", label: "Moule", kind: "text", hint: "Ex. Petits cœurs silicone" },
+    { key: "weight_g", label: "Poids visé (g)", kind: "decimal", hint: "Fondant fini, cire + parfum (ex. 25)" },
     { key: "mold_volume_ml", label: "Volume du moule (ml d'eau)", kind: "decimal", hint: "Remplissez le moule d'eau et pesez" },
     { key: "per_box", label: "Nombre par coffret", kind: "number" },
     { key: "color", label: "Couleur", kind: "text" },
@@ -1443,6 +1445,7 @@ export type BoxPourLine = {
   material_id: string | null;
   count: number;
   volumeMl: number | null;
+  byWeight: boolean;
   waxG: number;
   fragranceG: number;
 };
@@ -1455,10 +1458,13 @@ export function boxPour(pieces: readonly ArtRow[], boxes: number, lossPct = 5, d
   const n = Math.max(0, Math.round(boxes));
   const lines = pieces.map((p) => {
     const vol = Number(p.mold_volume_ml) > 0 ? Number(p.mold_volume_ml) : null;
+    const weight = Number(p.weight_g) > 0 ? Number(p.weight_g) : null;
     const rate = Number(p.scent_rate ?? 10) / 100;
     const count = (Number(p.per_box) || 1) * n;
-    const total = vol ? vol * density * count * loss : 0;
-    const wax = total / (1 + rate);
+    // Poids visé (fondants) : parfum = poids × taux, cire = le reste. Sinon volume du moule × densité, parfum en plus de la cire.
+    const total = weight ? weight * count * loss : vol ? vol * density * count * loss : 0;
+    const wax = weight ? total * (1 - rate) : total / (1 + rate);
+    const fragrance = weight ? total * rate : wax * rate;
     return {
       id: p.id,
       name: s(p.name),
@@ -1467,15 +1473,16 @@ export function boxPour(pieces: readonly ArtRow[], boxes: number, lossPct = 5, d
       scent: s(p.scent),
       material_id: (p.material_id as string | null) ?? null,
       count,
-      volumeMl: vol,
-      waxG: Math.ceil(wax),
-      fragranceG: Math.ceil(wax * rate),
+      volumeMl: vol ?? (weight ? weight : null),
+      byWeight: Boolean(weight),
+      waxG: Math.round(wax * 10) / 10,
+      fragranceG: Math.round(fragrance * 10) / 10,
     };
   });
   return {
     lines,
-    waxG: lines.reduce((a, l) => a + l.waxG, 0),
-    fragranceG: lines.reduce((a, l) => a + l.fragranceG, 0),
+    waxG: Math.round(lines.reduce((a, l) => a + l.waxG, 0) * 10) / 10,
+    fragranceG: Math.round(lines.reduce((a, l) => a + l.fragranceG, 0) * 10) / 10,
     missing: lines.filter((l) => l.volumeMl === null).length,
   };
 }
