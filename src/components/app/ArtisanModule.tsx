@@ -1,10 +1,13 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRightLeft,
   ClipboardCopy,
+  CreditCard,
   FileDown,
+  FilePlus2,
   FileText,
   Mail,
   Pencil,
@@ -24,8 +27,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DataTable, Kpi, KpiGrid, PageHeader, Panel, Status, type Col } from "./ui";
+import { DictateButton } from "./VoiceDictation";
 import {
+  artOrderPaymentLink,
   convertReservation,
+  createQuoteFromRequest,
   deleteArt,
   getArtSettings,
   listArt,
@@ -37,6 +43,8 @@ import {
   ART_FIELDS,
   acol,
   labelText,
+  parseVoiceCustomer,
+  parseVoiceOrder,
   sdsNeedsUfi,
   burnDiagnosis,
   customerLabel,
@@ -606,6 +614,40 @@ export const ART_MODULES: Record<string, ModuleDef> = {
             <Status tone="warning">À vérifier</Status>
           ),
       },
+    ],
+  },
+  "/mes-creations": {
+    table: "art_pieces",
+    pole: "Catalogue & fabrication",
+    title: "Mes bougies & fondants",
+    addLabel: "Nouvelle création",
+    description:
+      "Chaque bougie et chaque fondant de vos coffrets : son nom, son odeur, son moule. Notez le volume d'eau du moule : le calculateur et les étiquettes s'en servent.",
+    needs: ["art_products", "art_materials", "art_sds"],
+    defaults: { kind: "Bougie", per_box: 1, on_sale: true },
+    kpis: ({ rows }) => [
+      { label: "Bougies", value: String(rows.filter((r) => r.kind === "Bougie").length) },
+      { label: "Fondants", value: String(rows.filter((r) => r.kind === "Fondant").length) },
+      {
+        label: "Moule à préciser",
+        value: String(rows.filter((r) => !r.mold || /préciser/.test(String(r.mold)) || !r.mold_volume_ml).length),
+        tone: "warning",
+      },
+    ],
+    cols: (ctx) => [
+      { key: "kind", label: "Type", render: (r) => txt(r.kind) },
+      { key: "name", label: "Nom", render: (r) => txt(r.name) },
+      { key: "box", label: "Coffret", render: (r) => prodName(ctx, r.product_id) },
+      { key: "scent", label: "Odeur", render: (r) => txt(r.scent) },
+      { key: "rate", label: "Parfum", align: "right", render: (r) => (r.scent_rate ? `${num(r.scent_rate)} %` : "—") },
+      {
+        key: "mold",
+        label: "Moule",
+        render: (r) =>
+          !r.mold || /préciser/.test(String(r.mold)) ? <Status tone="warning">à préciser</Status> : txt(r.mold),
+      },
+      { key: "vol", label: "Volume", align: "right", render: (r) => (r.mold_volume_ml ? `${num(r.mold_volume_ml)} ml` : "—") },
+      { key: "per", label: "Par coffret", align: "right", render: (r) => String(num(r.per_box) || 1) },
     ],
   },
   "/fiches-securite": {
@@ -1181,7 +1223,10 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
     remove = useServerFn(deleteArt),
     readSettings = useServerFn(getArtSettings),
     mailInvoice = useServerFn(sendArtInvoiceFn),
-    convert = useServerFn(convertReservation);
+    convert = useServerFn(convertReservation),
+    quoteFrom = useServerFn(createQuoteFromRequest),
+    payLink = useServerFn(artOrderPaymentLink);
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const main = useQuery({
     queryKey: ["art", company.id, def.table],
@@ -1318,6 +1363,34 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
       return `Facture ${txt(r.invoice_number)} téléchargée.`;
     });
   }
+  function fillByVoice(table: ArtTable, t: string) {
+    const form = document.querySelector<HTMLFormElement>("form[data-art-form]");
+    if (!form) return;
+    const set = (k: string, v: string | number | null | undefined) => {
+      const el = form.elements.namedItem(k) as HTMLInputElement | HTMLSelectElement | null;
+      if (el && v !== null && v !== undefined && String(v) !== "") el.value = String(v);
+    };
+    if (table === "art_customers") {
+      const c = parseVoiceCustomer(t);
+      (Object.keys(c) as (keyof typeof c)[]).forEach((k) => set(k, c[k]));
+    } else if (table === "art_orders") {
+      const o = parseVoiceOrder(t, ctx.refs.art_products ?? [], ctx.refs.art_customers ?? []);
+      set("product_id", o.product_id);
+      set("customer_id", o.customer_id);
+      set("quantity", o.quantity);
+      if (!o.product_id && !o.customer_id) set("notes", t);
+    } else if (table === "art_quote_requests") {
+      const c = parseVoiceCustomer(t);
+      set("first_name", c.first_name);
+      set("email", c.email);
+      const n = /(\d+)\s*(pi[eè]ces?|bougies?|fondants?|coffrets?|invit)/i.exec(t);
+      if (n) set("pieces", n[1]);
+      const occ = /(mariage|bapt[eê]me|anniversaire|naissance|entreprise|no[eë]l|f[eê]te des m[eè]res|saint[- ]valentin)/i.exec(t);
+      if (occ) set("occasion", occ[1]);
+      set("idea", t);
+    }
+    setNotice("Champs remplis à partir de votre dictée : vérifiez avant d'enregistrer.");
+  }
   const actionCol: Col<ArtRow> = {
     key: "_a",
     label: "",
@@ -1355,6 +1428,44 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
               <Mail className={working === `mail-${r.id}` ? "animate-pulse" : ""} />
             </Button>
           </>
+        )}
+        {def.table === "art_orders" && r.payment_status !== "Payé" && num(r.total_ttc) > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Lien de paiement par carte (Stripe) : copié, à envoyer à la cliente"
+            aria-label="Lien de paiement par carte"
+            disabled={working !== ""}
+            onClick={() =>
+              void run(`pay-${r.id}`, async () => {
+                const x = await payLink({
+                  data: { companyId: company.id, orderId: r.id, origin: window.location.origin },
+                });
+                await navigator.clipboard?.writeText(x.url).catch(() => undefined);
+                return `Lien de paiement copié : collez-le dans votre message à la cliente. La commande passera « Payé » toute seule. ${x.url}`;
+              })
+            }
+          >
+            <CreditCard />
+          </Button>
+        )}
+        {def.table === "art_quote_requests" && !["Refusée", "Annulée"].includes(String(r.status)) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Créer le devis"
+            aria-label="Créer le devis"
+            disabled={working !== ""}
+            onClick={() =>
+              void run(`quote-${r.id}`, async () => {
+                const d = await quoteFrom({ data: { companyId: company.id, requestId: r.id } });
+                void navigate({ to: "/devis-factures", search: { doc: d.id } as never });
+                return `Devis ${txt(d.ref)} prêt : complétez les prix puis envoyez-le.`;
+              })
+            }
+          >
+            <FilePlus2 />
+          </Button>
         )}
         {def.table === "art_labels" && (
           <Button
@@ -1531,7 +1642,19 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
               seuls.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={submit} className="space-y-4">
+          <form data-art-form onSubmit={submit} className="space-y-4">
+            {(def.table === "art_customers" || def.table === "art_orders" || def.table === "art_quote_requests") && (
+              <DictateButton
+                hint={
+                  def.table === "art_customers"
+                    ? "Ex. : « Julie Martin, julie point martin arobase gmail point com, 06 12 34 56 78, Lyon »"
+                    : def.table === "art_orders"
+                      ? "Ex. : « 2 coffrets Rideau rouge pour Julie Martin »"
+                      : "Ex. : « Mariage, 40 pièces, pour Sophie, sophie arobase gmail point com, bougies blanches et dorées »"
+                }
+                onText={(t) => fillByVoice(def.table, t)}
+              />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {ART_FIELDS[def.table].map((f) => (
                 <FieldInput key={f.key} f={f} row={editing ?? null} refs={ctx.refs} />

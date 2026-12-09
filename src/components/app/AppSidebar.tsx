@@ -26,6 +26,7 @@ import {
   Flag,
   UserCog,
   Settings,
+  Sparkles,
   Contact,
   BookCheck,
   ShieldCheck,
@@ -65,6 +66,7 @@ export const NAV = [
       { title: "Commandes", url: "/commandes", icon: ShoppingBag },
       { title: "Précommandes & liste d'attente", url: "/reservations-site", icon: Inbox },
       { title: "Demandes de devis", url: "/demandes-devis", icon: MessageSquareQuote },
+      { title: "Devis & factures", url: "/devis-factures", icon: Receipt },
       { title: "Clientes", url: "/clientes", icon: Users },
     ],
   },
@@ -72,6 +74,7 @@ export const NAV = [
     pole: "Catalogue & fabrication",
     items: [
       { title: "Catalogue", url: "/catalogue", icon: Package },
+      { title: "Mes bougies & fondants", url: "/mes-creations", icon: Sparkles },
       { title: "Recettes & prix de revient", url: "/recettes", icon: ScrollText },
       { title: "Fabrication", url: "/fabrication", icon: Flame },
       { title: "Calculateur de coulée", url: "/calculateur", icon: Calculator },
@@ -96,7 +99,6 @@ export const NAV = [
       { title: "URSSAF", url: "/urssaf", icon: Percent, horsSociete: true },
       { title: "Trésorerie & 90 j", url: "/tresorerie", icon: Landmark },
       { title: "Comptabilité (FEC)", url: "/comptabilite", icon: BookCheck, societe: true },
-      { title: "Factures (autres ventes)", url: "/factures", icon: Receipt },
     ],
   },
   {
@@ -149,16 +151,37 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-2 px-1 py-1.5">
-          <img
-            src="/lenk-mark.png"
-            alt="LENK"
-            width="32"
-            height="32"
-            className="h-8 w-8 shrink-0 rounded-md"
-          />
-          <div className="leading-tight group-data-[collapsible=icon]:hidden">
-            <div className="text-sm font-semibold text-sidebar-accent-foreground">LENK OS</div>
-            <div className="text-[11px] text-sidebar-foreground/70">{profile.label}</div>
+          {company.data?.logo_data ? (
+            <img
+              src={String(company.data.logo_data)}
+              alt={`Logo ${company.data.name ?? ""}`}
+              width="32"
+              height="32"
+              className="h-8 w-8 shrink-0 rounded-md bg-white object-contain"
+            />
+          ) : company.data?.name ? (
+            <div
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground"
+            >
+              {String(company.data.name).trim().charAt(0).toUpperCase()}
+            </div>
+          ) : (
+            <img
+              src="/lenk-mark.png"
+              alt="LENK"
+              width="32"
+              height="32"
+              className="h-8 w-8 shrink-0 rounded-md"
+            />
+          )}
+          <div className="min-w-0 leading-tight group-data-[collapsible=icon]:hidden">
+            <div className="truncate text-sm font-semibold text-sidebar-accent-foreground">
+              {company.data?.name || "LENK OS"}
+            </div>
+            <div className="truncate text-[11px] text-sidebar-foreground/70">
+              {company.data?.name ? "Atelier · propulsé par LENK OS" : profile.label}
+            </div>
           </div>
         </div>
       </SidebarHeader>

@@ -52,6 +52,7 @@ import { Route as DepensesRouteImport } from './routes/depenses'
 import { Route as DepotVenteRouteImport } from './routes/depot-vente'
 import { Route as DevisRouteImport } from './routes/devis'
 import { Route as DevisCarrosserieRouteImport } from './routes/devis-carrosserie'
+import { Route as DevisFacturesRouteImport } from './routes/devis-factures'
 import { Route as DevisMecaniqueRouteImport } from './routes/devis-mecanique'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as EnginsRouteImport } from './routes/engins'
@@ -83,6 +84,7 @@ import { Route as LoyersRouteImport } from './routes/loyers'
 import { Route as MandatsRouteImport } from './routes/mandats'
 import { Route as MatieresRouteImport } from './routes/matieres'
 import { Route as MenageRouteImport } from './routes/menage'
+import { Route as MesCreationsRouteImport } from './routes/mes-creations'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as MonEspaceRouteImport } from './routes/mon-espace'
 import { Route as MouvementsStockRouteImport } from './routes/mouvements-stock'
@@ -377,6 +379,11 @@ const DevisCarrosserieRoute = DevisCarrosserieRouteImport.update({
   path: '/devis-carrosserie',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevisFacturesRoute = DevisFacturesRouteImport.update({
+  id: '/devis-factures',
+  path: '/devis-factures',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevisMecaniqueRoute = DevisMecaniqueRouteImport.update({
   id: '/devis-mecanique',
   path: '/devis-mecanique',
@@ -530,6 +537,11 @@ const MatieresRoute = MatieresRouteImport.update({
 const MenageRoute = MenageRouteImport.update({
   id: '/menage',
   path: '/menage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MesCreationsRoute = MesCreationsRouteImport.update({
+  id: '/mes-creations',
+  path: '/mes-creations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MessagesRoute = MessagesRouteImport.update({
@@ -973,6 +985,7 @@ export interface FileRoutesByFullPath {
   '/depot-vente': typeof DepotVenteRoute
   '/devis': typeof DevisRoute
   '/devis-carrosserie': typeof DevisCarrosserieRoute
+  '/devis-factures': typeof DevisFacturesRoute
   '/devis-mecanique': typeof DevisMecaniqueRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/engins': typeof EnginsRoute
@@ -1004,6 +1017,7 @@ export interface FileRoutesByFullPath {
   '/mandats': typeof MandatsRoute
   '/matieres': typeof MatieresRoute
   '/menage': typeof MenageRoute
+  '/mes-creations': typeof MesCreationsRoute
   '/messages': typeof MessagesRoute
   '/mon-espace': typeof MonEspaceRoute
   '/mouvements-stock': typeof MouvementsStockRoute
@@ -1127,6 +1141,7 @@ export interface FileRoutesByTo {
   '/depot-vente': typeof DepotVenteRoute
   '/devis': typeof DevisRoute
   '/devis-carrosserie': typeof DevisCarrosserieRoute
+  '/devis-factures': typeof DevisFacturesRoute
   '/devis-mecanique': typeof DevisMecaniqueRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/engins': typeof EnginsRoute
@@ -1158,6 +1173,7 @@ export interface FileRoutesByTo {
   '/mandats': typeof MandatsRoute
   '/matieres': typeof MatieresRoute
   '/menage': typeof MenageRoute
+  '/mes-creations': typeof MesCreationsRoute
   '/messages': typeof MessagesRoute
   '/mon-espace': typeof MonEspaceRoute
   '/mouvements-stock': typeof MouvementsStockRoute
@@ -1283,6 +1299,7 @@ export interface FileRoutesById {
   '/depot-vente': typeof DepotVenteRoute
   '/devis': typeof DevisRoute
   '/devis-carrosserie': typeof DevisCarrosserieRoute
+  '/devis-factures': typeof DevisFacturesRoute
   '/devis-mecanique': typeof DevisMecaniqueRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/engins': typeof EnginsRoute
@@ -1314,6 +1331,7 @@ export interface FileRoutesById {
   '/mandats': typeof MandatsRoute
   '/matieres': typeof MatieresRoute
   '/menage': typeof MenageRoute
+  '/mes-creations': typeof MesCreationsRoute
   '/messages': typeof MessagesRoute
   '/mon-espace': typeof MonEspaceRoute
   '/mouvements-stock': typeof MouvementsStockRoute
@@ -1439,6 +1457,7 @@ export interface FileRouteTypes {
     | '/depot-vente'
     | '/devis'
     | '/devis-carrosserie'
+    | '/devis-factures'
     | '/devis-mecanique'
     | '/diagnostics'
     | '/engins'
@@ -1470,6 +1489,7 @@ export interface FileRouteTypes {
     | '/mandats'
     | '/matieres'
     | '/menage'
+    | '/mes-creations'
     | '/messages'
     | '/mon-espace'
     | '/mouvements-stock'
@@ -1593,6 +1613,7 @@ export interface FileRouteTypes {
     | '/depot-vente'
     | '/devis'
     | '/devis-carrosserie'
+    | '/devis-factures'
     | '/devis-mecanique'
     | '/diagnostics'
     | '/engins'
@@ -1624,6 +1645,7 @@ export interface FileRouteTypes {
     | '/mandats'
     | '/matieres'
     | '/menage'
+    | '/mes-creations'
     | '/messages'
     | '/mon-espace'
     | '/mouvements-stock'
@@ -1748,6 +1770,7 @@ export interface FileRouteTypes {
     | '/depot-vente'
     | '/devis'
     | '/devis-carrosserie'
+    | '/devis-factures'
     | '/devis-mecanique'
     | '/diagnostics'
     | '/engins'
@@ -1779,6 +1802,7 @@ export interface FileRouteTypes {
     | '/mandats'
     | '/matieres'
     | '/menage'
+    | '/mes-creations'
     | '/messages'
     | '/mon-espace'
     | '/mouvements-stock'
@@ -1904,6 +1928,7 @@ export interface RootRouteChildren {
   DepotVenteRoute: typeof DepotVenteRoute
   DevisRoute: typeof DevisRoute
   DevisCarrosserieRoute: typeof DevisCarrosserieRoute
+  DevisFacturesRoute: typeof DevisFacturesRoute
   DevisMecaniqueRoute: typeof DevisMecaniqueRoute
   DiagnosticsRoute: typeof DiagnosticsRoute
   EnginsRoute: typeof EnginsRoute
@@ -1935,6 +1960,7 @@ export interface RootRouteChildren {
   MandatsRoute: typeof MandatsRoute
   MatieresRoute: typeof MatieresRoute
   MenageRoute: typeof MenageRoute
+  MesCreationsRoute: typeof MesCreationsRoute
   MessagesRoute: typeof MessagesRoute
   MonEspaceRoute: typeof MonEspaceRoute
   MouvementsStockRoute: typeof MouvementsStockRoute
@@ -2318,6 +2344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevisCarrosserieRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/devis-factures': {
+      id: '/devis-factures'
+      path: '/devis-factures'
+      fullPath: '/devis-factures'
+      preLoaderRoute: typeof DevisFacturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/devis-mecanique': {
       id: '/devis-mecanique'
       path: '/devis-mecanique'
@@ -2533,6 +2566,13 @@ declare module '@tanstack/react-router' {
       path: '/menage'
       fullPath: '/menage'
       preLoaderRoute: typeof MenageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mes-creations': {
+      id: '/mes-creations'
+      path: '/mes-creations'
+      fullPath: '/mes-creations'
+      preLoaderRoute: typeof MesCreationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/messages': {
@@ -3146,6 +3186,7 @@ const rootRouteChildren: RootRouteChildren = {
   DepotVenteRoute: DepotVenteRoute,
   DevisRoute: DevisRoute,
   DevisCarrosserieRoute: DevisCarrosserieRoute,
+  DevisFacturesRoute: DevisFacturesRoute,
   DevisMecaniqueRoute: DevisMecaniqueRoute,
   DiagnosticsRoute: DiagnosticsRoute,
   EnginsRoute: EnginsRoute,
@@ -3177,6 +3218,7 @@ const rootRouteChildren: RootRouteChildren = {
   MandatsRoute: MandatsRoute,
   MatieresRoute: MatieresRoute,
   MenageRoute: MenageRoute,
+  MesCreationsRoute: MesCreationsRoute,
   MessagesRoute: MessagesRoute,
   MonEspaceRoute: MonEspaceRoute,
   MouvementsStockRoute: MouvementsStockRoute,

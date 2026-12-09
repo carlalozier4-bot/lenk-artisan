@@ -46,6 +46,8 @@ export const Route = createFileRoute("/api/stripe-connect-webhook")({
         const obj = event.data.object;
 
         if (event.type === "account.updated") {
+          // Artisans & Créateurs : capacité d'encaissement du compte Stripe de l'artisane.
+          await db.from("art_settings").update({ stripe_charges_enabled: obj["charges_enabled"] === true }).eq("stripe_account_id", event.account);
           const r = await db
             .from("immo_owner_billing")
             .update({ stripe_charges_enabled: obj["charges_enabled"] === true })
@@ -58,6 +60,20 @@ export const Route = createFileRoute("/api/stripe-connect-webhook")({
         }
 
         const meta = (obj["metadata"] ?? {}) as Record<string, string>;
+        // Artisans & Créateurs : commande ou précommande payée par carte sur le compte de l'artisane.
+        if ((meta["kind"] === "art_order" || meta["kind"] === "art_reservation") && obj["payment_status"] === "paid") {
+          const own = await db.from("art_settings").select("stripe_account_id").eq("company_id", meta["company_id"] ?? "").maybeSingle();
+          if ((own.data as { stripe_account_id?: string } | null)?.stripe_account_id !== event.account) return new Response("ignoré", { status: 200 });
+          try {
+            const { markStripePaid } = await import("@/lib/artisan-stripe.server");
+            await markStripePaid(db as never, meta);
+          } catch (e) {
+            await release();
+            console.error("[art-pay]", e);
+            return new Response("Erreur", { status: 500 });
+          }
+          return new Response("ok", { status: 200 });
+        }
         if (meta["kind"] !== "owner_access" || obj["payment_status"] !== "paid")
           return new Response("ignoré", { status: 200 });
         const bill = (

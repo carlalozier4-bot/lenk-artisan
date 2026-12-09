@@ -204,3 +204,48 @@ export async function sendArtMorningSummary(db: ArtDb, companyId: string) {
 }
 
 export const artToday = () => frDate(new Date().toISOString());
+
+/** Envoie un devis ou une facture libre (PDF joint) à la cliente et note la date d'envoi. Un devis brouillon passe en « Envoyé ». */
+export async function sendArtDocument(db: ArtDb, companyId: string, documentId: string) {
+  const { data: doc, error } = await db.from("art_documents").select("*").eq("company_id", companyId).eq("id", documentId).single();
+  if (error || !doc) throw new Error("Document introuvable.");
+  const dd = doc as ArtRow;
+  if (dd.kind === "Facture" && !dd.ref) throw new Error("Émettez d'abord la facture.");
+  const [settings, company, customer] = await Promise.all([
+    readArtSettings(db, companyId),
+    companyOf(db, companyId),
+    dd.customer_id ? db.from("art_customers").select("*").eq("id", dd.customer_id).maybeSingle() : { data: null },
+  ]);
+  const c = (customer as { data: ArtRow | null }).data;
+  const email = String(c?.email ?? "");
+  if (!email.includes("@")) throw new Error("Pas d'e-mail pour cette cliente : ajoutez-le dans Clientes.");
+  const { buildArtDocumentPdf } = await import("@/lib/artisan-pdf");
+  const bytes = await buildArtDocumentPdf({ company: { ...company, owner_name: company.sender_name ?? "" }, settings, doc: dd, customer: c ?? undefined });
+  const marque = settings.trade_name || company.name;
+  const quote = dd.kind === "Devis";
+  await sendEmail({
+    to: email,
+    fromName: marque,
+    replyTo: company.reply_to_email || company.email || undefined,
+    subject: `${marque} · ${quote ? "votre devis" : "votre facture"} ${String(dd.ref)}`,
+    text: `Bonjour ${String(c?.first_name ?? "")},\n\n${quote ? `Voici votre devis ${String(dd.ref)}, valable jusqu'au ${frDate(dd.valid_until)}. Pour l'accepter, répondez simplement à cet e-mail.` : `Voici votre facture ${String(dd.ref)}.`}\nLe document est en pièce jointe.\n\nÀ très vite,\n${marque}`,
+    attachments: [{ filename: `${quote ? "Devis" : "Facture"} ${String(dd.ref)}.pdf`, content: Buffer.from(bytes).toString("base64") }],
+  });
+  await db.from("art_documents").update({ sent_on: new Date().toISOString().slice(0, 10), ...(quote && dd.status === "Brouillon" ? { status: "Envoyé" } : {}) }).eq("company_id", companyId).eq("id", documentId);
+  return { ref: String(dd.ref), email };
+}
+
+/** PDF d'un devis / d'une facture (téléchargement). */
+export async function artDocumentPdfBytes(db: ArtDb, companyId: string, documentId: string) {
+  const { data: doc } = await db.from("art_documents").select("*").eq("company_id", companyId).eq("id", documentId).single();
+  if (!doc) throw new Error("Document introuvable.");
+  const dd = doc as ArtRow;
+  const [settings, company, customer] = await Promise.all([
+    readArtSettings(db, companyId),
+    companyOf(db, companyId),
+    dd.customer_id ? db.from("art_customers").select("*").eq("id", dd.customer_id).maybeSingle() : { data: null },
+  ]);
+  const { buildArtDocumentPdf } = await import("@/lib/artisan-pdf");
+  const bytes = await buildArtDocumentPdf({ company: { ...company, owner_name: company.sender_name ?? "" }, settings, doc: dd, customer: (customer as { data: ArtRow | null }).data ?? undefined });
+  return { name: `${String(dd.kind)} ${String(dd.ref || "brouillon")}.pdf`, base64: Buffer.from(bytes).toString("base64") };
+}

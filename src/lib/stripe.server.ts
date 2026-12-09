@@ -999,3 +999,43 @@ export async function getInvoiceStatus(invoiceId: string): Promise<{ status: str
   const i = await stripe<{ status?: string; due_date?: number | null }>("GET", `/v1/invoices/${invoiceId}`);
   return { status: i.status ?? "inconnu", dueDate: i.due_date ?? null };
 }
+
+/* ───────── Artisans & Créateurs : encaissement des commandes sur le compte Stripe de l'artisane (Connect Standard) ───────── */
+
+export async function createArtisanAccountLink(input: { account: string; origin: string }) {
+  return stripe<{ url: string }>("POST", "/v1/account_links", {
+    account: input.account,
+    type: "account_onboarding",
+    refresh_url: `${input.origin}/parametres?stripe=refresh`,
+    return_url: `${input.origin}/parametres?stripe=retour`,
+  });
+}
+
+/** Paiement par carte d'une commande ou d'une précommande, encaissé directement par l'artisane (charge directe). */
+export async function createArtisanCheckout(input: {
+  account: string;
+  email: string;
+  items: { name: string; amountCents: number; quantity: number }[];
+  metadata: Record<string, string>;
+  successUrl: string;
+  cancelUrl: string;
+}) {
+  return stripe<{ id: string; url: string }>(
+    "POST",
+    "/v1/checkout/sessions",
+    {
+      mode: "payment",
+      customer_email: input.email || undefined,
+      line_items: input.items.map((i) => ({
+        quantity: i.quantity,
+        price_data: { currency: "eur", unit_amount: i.amountCents, product_data: { name: i.name } },
+      })),
+      metadata: input.metadata,
+      payment_intent_data: { metadata: input.metadata },
+      success_url: input.successUrl,
+      cancel_url: input.cancelUrl,
+    },
+    undefined,
+    input.account,
+  );
+}

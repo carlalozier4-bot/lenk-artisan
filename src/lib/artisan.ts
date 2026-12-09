@@ -23,7 +23,9 @@ export type ArtTable =
   | "art_followers"
   | "art_ads"
   | "art_tasks"
-  | "art_milestones";
+  | "art_milestones"
+  | "art_documents"
+  | "art_pieces";
 
 export const ART_TABLES: readonly ArtTable[] = [
   "art_customers",
@@ -45,6 +47,8 @@ export const ART_TABLES: readonly ArtTable[] = [
   "art_ads",
   "art_tasks",
   "art_milestones",
+  "art_documents",
+  "art_pieces",
 ];
 export const isArtTable = (v: unknown): v is ArtTable =>
   typeof v === "string" && (ART_TABLES as readonly string[]).includes(v);
@@ -68,6 +72,16 @@ export const isArtView = (v: unknown): v is ArtView =>
 
 export type ArtCell = string | number | boolean | null;
 export type ArtKey =
+  | "stripe_session_id"
+  | "terms"
+  | "sent_on"
+  | "deposit_pct"
+  | "shipping"
+  | "valid_until"
+  | "issued_on"
+  | "source_document_id"
+  | "quote_request_id"
+  | "lines"
   | "maker_address"
   | "maker_name"
   | "margin_free_shipping"
@@ -270,6 +284,11 @@ export type ArtKey =
   | "views"
   | "vl"
   | "vl_rate"
+  | "scent_rate"
+  | "color"
+  | "per_box"
+  | "mold_volume_ml"
+  | "mold"
   | "wick"
   | "wished_on";
 export type ArtRow = { id: string } & Partial<Record<ArtKey, ArtCell>>;
@@ -430,6 +449,83 @@ export const TEST_DECISIONS = [
   "Changer de parfum ou de dosage",
   "Refaire un essai",
 ] as const;
+export const DOC_STATUSES: Record<"Devis" | "Facture", readonly string[]> = {
+  Devis: ["Brouillon", "Envoyé", "Accepté", "Refusé", "Annulée"],
+  Facture: ["Brouillon", "Émise", "Payée", "Annulée"],
+};
+export type DocLine = { label: string; qty: number; unit_price: number };
+/** Total TTC d'un devis ou d'une facture (même calcul que la base). */
+export function docTotal(lines: readonly DocLine[], discount = 0, shipping = 0): number {
+  const sum = lines.reduce((a, l) => a + Math.round((Number(l.qty) || 0) * (Number(l.unit_price) || 0) * 100) / 100, 0);
+  return Math.max(Math.round((sum - (Number(discount) || 0) + (Number(shipping) || 0)) * 100) / 100, 0);
+}
+
+/* ---------- Dictée vocale : du texte dicté aux champs ---------- */
+const NUMBERS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, cent: 100 };
+const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const toNumber = (w: string): number | null => {
+  const x = w.replace(",", ".");
+  if (/^\d+(\.\d+)?$/.test(x)) return Number(x);
+  return NUMBERS[norm(w)] ?? null;
+};
+/** « Camille Martin, camille point martin arobase gmail point com, 06 12 34 56 78, Lyon » → fiche cliente. */
+export function parseVoiceCustomer(text: string): { first_name: string; last_name: string; email: string; phone: string; city: string } {
+  let t = ` ${text} `;
+  const emailSpoken = t
+    .replace(/\s+arobase\s+/gi, "@")
+    .replace(/\s+at\s+/gi, "@")
+    .replace(/(\S)\s+point\s+(?=\S)/gi, "$1.")
+    .replace(/\s+tiret\s+/gi, "-");
+  const email = (emailSpoken.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) ?? [""])[0].toLowerCase();
+  if (email) t = emailSpoken.replace(email, " ");
+  const phoneM = t.match(/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/);
+  const phone = phoneM ? phoneM[0].replace(/[\s.-]/g, "") : "";
+  if (phoneM) t = t.replace(phoneM[0], " ");
+  const cityM = t.match(/\b(?:à|a|habite à|ville)\s+([A-ZÀ-Ý][\w'-]+(?:[\s-][A-ZÀ-Ý][\w'-]+)*)/);
+  const city = cityM ? cityM[1]! : "";
+  if (cityM) t = t.replace(cityM[0], " ");
+  const words = t.replace(/[,;:.!?]/g, " ").split(/\s+/).filter((w) => /^[A-Za-zÀ-ÿ'-]{2,}$/.test(w) && !/^(cliente?|nouvelle?|madame|monsieur|mme|m|son|sa|mail|e-mail|email|telephone|téléphone|numero|numéro|et|de|la|le|est)$/i.test(w));
+  const cap = (w = "") => w.charAt(0).toUpperCase() + w.slice(1);
+  return { first_name: cap(words[0]), last_name: words.slice(1, 3).map(cap).join(" "), email, phone, city };
+}
+/** « 2 Rideau rouge pour Camille Martin » → produit, quantité, cliente (parmi celles connues). */
+export function parseVoiceOrder(text: string, products: readonly ArtRow[], customers: readonly ArtRow[]): { product_id: string | null; quantity: number; customer_id: string | null } {
+  const t = norm(text);
+  const prod = [...products].sort((a, b) => s(b.name).length - s(a.name).length).find((p) => t.includes(norm(s(p.name))) || (s(p.ref).length >= 2 && new RegExp(`\\b${norm(s(p.ref))}\\b`).test(t)));
+  let quantity = 1;
+  if (prod) {
+    const before = t.slice(0, t.indexOf(norm(s(prod.name))) >= 0 ? t.indexOf(norm(s(prod.name))) : t.length).trim().split(/\s+/);
+    for (let i = before.length - 1; i >= Math.max(0, before.length - 3); i--) {
+      const n = toNumber(before[i] ?? "");
+      if (n !== null && n > 0 && n < 1000) { quantity = Math.round(n); break; }
+    }
+  }
+  const cust = customers.find((c) => {
+    const full = norm(`${s(c.first_name)} ${s(c.last_name)}`.trim());
+    return (full.length > 2 && t.includes(full)) || (s(c.email) && t.includes(norm(s(c.email))));
+  }) ?? customers.find((c) => s(c.first_name).length > 2 && t.includes(norm(s(c.first_name))));
+  return { product_id: prod?.id ?? null, quantity, customer_id: cust?.id ?? null };
+}
+/** « 40 bougies mariage à 12 euros, livraison 15 euros » → lignes de devis. */
+export function parseVoiceLines(text: string): DocLine[] {
+  return text
+    .split(/,(?!\d)|[;\n]|\bpuis\b|\bet aussi\b/i)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const price = part.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?)/i);
+      const unit_price = price ? Number(price[1]!.replace(",", ".")) : 0;
+      let rest = price ? part.replace(price[0], "") : part;
+      rest = rest.replace(/(^|\s)(?:à|a|pour|au prix de|chacune?|l'unité|piece|pièce)(?=\s|$)/gi, " ").replace(/\s+/g, " ").trim();
+      const first = rest.split(" ")[0] ?? "";
+      const n = toNumber(first);
+      const qty = n !== null && n > 0 ? n : 1;
+      const label = (n !== null ? rest.slice(first.length) : rest).trim();
+      return { label: label ? label.charAt(0).toUpperCase() + label.slice(1) : "", qty, unit_price };
+    })
+    .filter((l) => l.label);
+}
+
 export const SIGNAL_WORDS = ["Attention", "Danger"] as const;
 export const LABEL_KINDS = ["Bougie", "Fondant", "Autre"] as const;
 
@@ -788,6 +884,23 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
     { key: "status", label: "Statut", kind: "select", options: TASK_STATUSES, required: true },
     { key: "notes", label: "Notes", kind: "textarea" },
   ],
+  art_documents: [],
+  art_pieces: [
+    { key: "kind", label: "Type", kind: "select", options: ["Bougie", "Fondant", "Autre"], required: true },
+    { key: "name", label: "Nom", kind: "text", required: true, hint: "Ex. Rideau rouge : pivoine" },
+    { key: "product_id", label: "Dans le coffret", kind: "ref", ref: PRODUCT },
+    { key: "scent", label: "Odeur", kind: "text", hint: "Ex. Pivoine (Smellingood)" },
+    { key: "material_id", label: "Parfum du stock", kind: "ref", ref: MATERIAL },
+    { key: "scent_rate", label: "Parfum (%)", kind: "decimal", hint: "Ex. 10" },
+    { key: "sds_id", label: "Fiche de sécurité", kind: "ref", ref: SDS },
+    { key: "mold", label: "Moule", kind: "text", hint: "Ex. Petits cœurs silicone" },
+    { key: "mold_volume_ml", label: "Volume du moule (ml d'eau)", kind: "decimal", hint: "Remplissez le moule d'eau et pesez" },
+    { key: "per_box", label: "Nombre par coffret", kind: "number" },
+    { key: "color", label: "Couleur", kind: "text" },
+    { key: "wick", label: "Mèche (bougies)", kind: "text" },
+    { key: "on_sale", label: "En vente", kind: "bool" },
+    { key: "notes", label: "Notes", kind: "textarea" },
+  ],
   art_milestones: [
     { key: "label", label: "Étape", kind: "text", required: true, hint: "Ex. 1 mois" },
     { key: "due_on", label: "Date", kind: "date", required: true },
@@ -847,6 +960,8 @@ export const ART_ORDER: Record<ArtTable, [string, boolean]> = {
   art_ads: ["starts_on", false],
   art_tasks: ["due_on", true],
   art_milestones: ["due_on", true],
+  art_documents: ["issued_on", false],
+  art_pieces: ["name", true],
 };
 
 /* ---------- Réglages ---------- */
@@ -1277,11 +1392,11 @@ export const frMonth = (v: unknown) =>
 /* ---------- Métiers : le menu s'adapte aux activités cochées ---------- */
 export type ArtProfile = { label: string; hidden: string[]; rename: Record<string, string> };
 /** Onglets propres à la fabrication de bougies, fondants et produits parfumés. */
-const CANDLE_TABS = ["/tests-qualite", "/etiquettes-clp", "/fiches-securite", "/calculateur"];
+const CANDLE_TABS = ["/mes-creations", "/tests-qualite", "/etiquettes-clp", "/fiches-securite", "/calculateur"];
 const TABS_BY_TRADE: Record<string, string[]> = {
   bougies: CANDLE_TABS,
-  savons_cosmetiques: ["/etiquettes-clp", "/fiches-securite", "/calculateur"],
-  parfums_interieur: ["/etiquettes-clp", "/fiches-securite", "/calculateur"],
+  savons_cosmetiques: ["/mes-creations", "/etiquettes-clp", "/fiches-securite", "/calculateur"],
+  parfums_interieur: ["/mes-creations", "/etiquettes-clp", "/fiches-securite", "/calculateur"],
   bijoux: [],
   ceramique: [],
   couture_textile: [],

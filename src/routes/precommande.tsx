@@ -12,7 +12,7 @@ import { pageHead } from "@/lib/page-head";
  * Lien à partager en bio : /precommande?b=<identifiant de la boutique>. Tout passe par /api/boutique.
  */
 export const Route = createFileRoute("/precommande")({
-  validateSearch: (s: Record<string, unknown>) => ({ b: typeof s["b"] === "string" ? s["b"] : "" }),
+  validateSearch: (s: Record<string, unknown>) => ({ b: typeof s["b"] === "string" ? s["b"] : "", paye: s["paye"] === "1" || s["paye"] === 1 ? "1" : s["paye"] === "0" || s["paye"] === 0 ? "0" : undefined }),
   head: () => pageHead("Précommande", "Réservez votre création artisanale."),
   component: Precommande,
 });
@@ -38,7 +38,7 @@ const REASONS: Record<string, string> = {
 };
 
 function Precommande() {
-  const { b } = Route.useSearch();
+  const { b, paye } = Route.useSearch();
   const [cat, setCat] = useState<Catalog | null>(null);
   const [kind, setKind] = useState<"precommande" | "attente" | "devis">("precommande");
   const [product, setProduct] = useState("");
@@ -103,9 +103,13 @@ function Precommande() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const res = (await r.json()) as { ok: boolean; raison?: string; type?: string };
+      const res = (await r.json()) as { ok: boolean; raison?: string; type?: string; paiement?: string };
       if (!res.ok) {
         setError(REASONS[res.raison ?? ""] ?? "L'envoi n'a pas abouti, réessayez.");
+        return;
+      }
+      if (res.paiement) {
+        window.location.href = res.paiement;
         return;
       }
       setDone(
@@ -126,6 +130,24 @@ function Precommande() {
     <div className="public-site min-h-screen">
       <main className="mx-auto max-w-xl px-5 py-12">
         <h1 className="text-3xl font-semibold">{cat?.boutique || "Précommande"}</h1>
+        {paye === "1" && (
+          <div role="status" className="mt-6 rounded-2xl border bg-card p-6 text-center">
+            <CheckCircle2 className="mx-auto h-10 w-10 text-primary" />
+            <p className="mt-3">Merci ! Votre paiement est bien reçu. Vous recevrez votre facture par e-mail.</p>
+          </div>
+        )}
+        {paye === "0" && <p role="alert" className="mt-6 text-sm">Le paiement n'a pas été finalisé. Votre précommande est enregistrée : je vous renvoie un lien de paiement.</p>}
+        {paye === "1" && (
+          <div role="status" className="mt-6 rounded-2xl border bg-card p-6 text-center">
+            <CheckCircle2 className="mx-auto h-10 w-10 text-primary" />
+            <p className="mt-3">Merci ! Votre paiement est bien reçu. Votre facture arrive par e-mail.</p>
+          </div>
+        )}
+        {paye === "0" && (
+          <p role="alert" className="mt-6 text-sm">
+            Le paiement n'a pas été finalisé. Votre précommande reste enregistrée : vous recevrez un lien de paiement.
+          </p>
+        )}
         {!cat ? (
           <p role="status" className="mt-6 text-sm">
             Chargement…

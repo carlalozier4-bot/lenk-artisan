@@ -278,3 +278,186 @@ export const markArtUrssaf = createServerFn({ method: "POST" })
     if (error) throw new Error(friendlyArtError(error));
     return { ok: true };
   });
+
+/* ───────────── Devis & factures (ventes à des particuliers, sur mesure, événements) ───────────── */
+
+const docLine = z.object({
+  label: z.string().trim().min(1, "Chaque ligne a besoin d'un libellé.").max(200),
+  qty: z.number().positive().max(100000),
+  unit_price: z.number().min(0).max(1000000),
+});
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const saveArtDocument = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) =>
+    company
+      .extend({
+        id: z.string().uuid().optional(),
+        kind: z.enum(["Devis", "Facture"]),
+        status: z.enum(["Brouillon", "Envoyé", "Accepté", "Refusé", "Émise", "Payée", "Annulée"]),
+        customer_id: z.string().uuid().nullable(),
+        quote_request_id: z.string().uuid().nullable().optional(),
+        issued_on: isoDate,
+        valid_until: isoDate.nullable().optional(),
+        lines: z.array(docLine).min(1, "Ajoutez au moins une ligne.").max(60),
+        discount: z.number().min(0).max(1000000),
+        shipping: z.number().min(0).max(100000),
+        deposit_pct: z.number().min(0).max(100),
+        paid_on: isoDate.nullable().optional(),
+        payment_method: z.string().max(60).optional(),
+        notes: z.string().max(2000).optional(),
+        terms: z.string().max(2000).optional(),
+      })
+      .parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    const { companyId, id, ...rest } = data;
+    const row = { ...rest, company_id: companyId };
+    const q = id
+      ? s.from("art_documents").update(row).eq("company_id", companyId).eq("id", id)
+      : s.from("art_documents").insert(row);
+    const { data: out, error } = await q.select("*").single();
+    if (error) throw new Error(friendlyArtError(error));
+    return out as ArtRow;
+  });
+
+/** Demande de devis → devis prêt à compléter (cliente retrouvée par e-mail ou créée, lignes pré-remplies). */
+export const createQuoteFromRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.extend({ requestId: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    const { data: r } = await s.from("art_quote_requests").select("*").eq("company_id", data.companyId).eq("id", data.requestId).single();
+    if (!r) throw new Error("Demande introuvable.");
+    const existing = await s.from("art_documents").select("*").eq("company_id", data.companyId).eq("quote_request_id", r.id).eq("kind", "Devis").neq("status", "Refusé").maybeSingle();
+    if (existing.data) return existing.data as ArtRow;
+    const email = String(r.email ?? "").toLowerCase();
+    const found = await s.from("art_customers").select("id").eq("company_id", data.companyId).eq("email", email).maybeSingle();
+    let customerId = found.data?.id as string | undefined;
+    if (!customerId) {
+      const created = await s
+        .from("art_customers")
+        .insert({ company_id: data.companyId, first_name: r.first_name ?? "", email, channel: "Formulaire", notes: "Arrivée par une demande de devis" })
+        .select("id")
+        .single();
+      if (created.error) throw new Error(friendlyArtError(created.error));
+      customerId = created.data.id as string;
+    }
+    const label = [r.request, r.occasion].filter(Boolean).join(" · ") || "Création sur mesure";
+    const doc = await s
+      .from("art_documents")
+      .insert({
+        company_id: data.companyId,
+        kind: "Devis",
+        status: "Brouillon",
+        customer_id: customerId,
+        quote_request_id: r.id,
+        lines: [{ label: label + (r.idea ? ` — ${String(r.idea).slice(0, 140)}` : ""), qty: Number(r.pieces ?? 1), unit_price: 0 }],
+        deposit_pct: 30,
+        notes: r.wished_on ? `Date souhaitée : ${String(r.wished_on)}` : "",
+      })
+      .select("*")
+      .single();
+    if (doc.error) throw new Error(friendlyArtError(doc.error));
+    if (r.status === "Nouvelle") await s.from("art_quote_requests").update({ status: "En discussion" }).eq("id", r.id);
+    return doc.data as ArtRow;
+  });
+
+/** Devis accepté → facture (mêmes lignes, même cliente). */
+export const quoteToInvoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.extend({ documentId: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    const { data: d } = await s.from("art_documents").select("*").eq("company_id", data.companyId).eq("id", data.documentId).single();
+    if (!d || d.kind !== "Devis") throw new Error("Devis introuvable.");
+    const already = await s.from("art_documents").select("*").eq("company_id", data.companyId).eq("source_document_id", d.id).maybeSingle();
+    if (already.data) return already.data as ArtRow;
+    if (d.status !== "Accepté") await s.from("art_documents").update({ status: "Accepté" }).eq("id", d.id);
+    const inv = await s
+      .from("art_documents")
+      .insert({
+        company_id: data.companyId,
+        kind: "Facture",
+        status: "Brouillon",
+        customer_id: d.customer_id,
+        quote_request_id: d.quote_request_id,
+        source_document_id: d.id,
+        lines: d.lines,
+        discount: d.discount,
+        shipping: d.shipping,
+        deposit_pct: d.deposit_pct,
+        notes: d.notes,
+        terms: d.terms,
+      })
+      .select("*")
+      .single();
+    if (inv.error) throw new Error(friendlyArtError(inv.error));
+    return inv.data as ArtRow;
+  });
+
+export const sendArtDocumentFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.extend({ documentId: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { sendArtDocument } = await import("./artisan-mail.server");
+    return sendArtDocument(db(context), data.companyId, data.documentId);
+  });
+
+/** PDF d'un devis ou d'une facture, en base64 (téléchargement côté navigateur). */
+export const artDocumentPdf = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.extend({ documentId: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { artDocumentPdfBytes } = await import("./artisan-mail.server");
+    return artDocumentPdfBytes(db(context), data.companyId, data.documentId);
+  });
+
+/* ───────────── Stripe : encaisser par carte ───────────── */
+
+export const connectArtStripe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.extend({ origin: z.string().url().max(200) }).parse(v))
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    const { data: st } = await s.from("art_settings").select("stripe_account_id,trade_name,notify_email").eq("company_id", data.companyId).maybeSingle();
+    let account = (st as { stripe_account_id?: string | null } | null)?.stripe_account_id ?? null;
+    const { createAgencyConnectAccount, createArtisanAccountLink } = await import("./stripe.server");
+    if (!account) {
+      const { data: comp } = await s.from("companies").select("name,email").eq("id", data.companyId).single();
+      const created = await createAgencyConnectAccount({
+        companyId: data.companyId,
+        email: String((st as { notify_email?: string } | null)?.notify_email || comp?.email || ""),
+        name: String((st as { trade_name?: string } | null)?.trade_name || comp?.name || "Atelier"),
+      });
+      account = created.id;
+      const up = await s.from("art_settings").update({ stripe_account_id: account }).eq("company_id", data.companyId);
+      if (up.error) throw new Error(friendlyArtError(up.error));
+    }
+    const link = await createArtisanAccountLink({ account, origin: data.origin });
+    return { url: link.url };
+  });
+
+export const refreshArtStripe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.parse(v))
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    const { data: st } = await s.from("art_settings").select("stripe_account_id").eq("company_id", data.companyId).maybeSingle();
+    const account = (st as { stripe_account_id?: string | null } | null)?.stripe_account_id;
+    if (!account) return { connected: false, chargesEnabled: false };
+    const { getConnectAccountStatus } = await import("./stripe.server");
+    const { chargesEnabled } = await getConnectAccountStatus(account);
+    await s.from("art_settings").update({ stripe_charges_enabled: chargesEnabled }).eq("company_id", data.companyId);
+    return { connected: true, chargesEnabled };
+  });
+
+export const artOrderPaymentLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.extend({ orderId: z.string().uuid(), origin: z.string().url().max(200) }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { orderCheckout } = await import("./artisan-stripe.server");
+    return { url: await orderCheckout(db(context), data.companyId, data.orderId, data.origin) };
+  });

@@ -69,7 +69,20 @@ async function post(request: Request) {
       /* l'enregistrement est fait ; seul l'e-mail d'alerte a échoué */
     }
   }
-  return json(res, res.ok ? 200 : 409);
+  let paiement: string | null = null;
+  if (res.ok && res.id && res.type === "Précommande") {
+    try {
+      const row = await s.from("art_reservations").select("company_id").eq("id", res.id).single();
+      const companyId = (row.data as { company_id?: string } | null)?.company_id;
+      if (companyId) {
+        const { reservationCheckout } = await import("@/lib/artisan-stripe.server");
+        paiement = await reservationCheckout(s as never, companyId, res.id, new URL(request.url).origin, slug);
+      }
+    } catch (e) {
+      console.error("[boutique] paiement Stripe indisponible", e);
+    }
+  }
+  return json({ ...res, ...(paiement ? { paiement } : {}) }, res.ok ? 200 : 409);
 }
 
 export const Route = createFileRoute("/api/boutique")({
