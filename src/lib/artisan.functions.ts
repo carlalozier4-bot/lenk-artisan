@@ -571,3 +571,41 @@ export const createCreditNote = createServerFn({ method: "POST" })
     if (error) throw new Error(friendlyArtError(error));
     return out as ArtRow;
   });
+
+/** Rétractation : avoir de remboursement = total de la commande − retenue pour perte de valeur (L221-23). */
+export const refundWithdrawal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => company.extend({ withdrawalId: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const s = db(context);
+    const { data: w } = await s.from("art_withdrawals").select("*").eq("company_id", data.companyId).eq("id", data.withdrawalId).single();
+    if (!w) throw new Error("Rétractation introuvable.");
+    if (w.credit_document_id) {
+      const { data: d } = await s.from("art_documents").select("*").eq("id", w.credit_document_id).maybeSingle();
+      if (d) return d as ArtRow;
+    }
+    if (!w.order_id) throw new Error("Choisissez d'abord la commande concernée (crayon de la ligne).");
+    if (!w.return_state) throw new Error("Indiquez d'abord l'état du produit au retour (crayon de la ligne).");
+    const { data: o } = await s.from("art_orders").select("*").eq("company_id", data.companyId).eq("id", w.order_id).single();
+    if (!o || !o.invoice_number) throw new Error("Cette commande n'a pas de facture : rien à rembourser par avoir.");
+    const total = Number(o.total_ttc ?? 0);
+    const deduction = Math.min(Number(w.deduction ?? 0), total);
+    const lines = [{ label: `Rétractation ${String(w.ref)} : commande ${String(o.ref)}`, qty: 1, unit_price: total }];
+    const { data: doc, error } = await s
+      .from("art_documents")
+      .insert({
+        company_id: data.companyId,
+        kind: "Avoir",
+        status: "Brouillon",
+        customer_id: o.customer_id ?? null,
+        source_order_id: o.id,
+        lines,
+        discount: deduction,
+        reason: `Rétractation ${String(w.ref)} · état au retour : ${String(w.return_state)}${deduction > 0 ? ` · retenue de ${deduction.toFixed(2).replace(".", ",")} € pour perte de valeur (art. L221-23 du Code de la consommation)` : ""}`,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(friendlyArtError(error));
+    await s.from("art_withdrawals").update({ credit_document_id: doc.id }).eq("id", w.id);
+    return doc as ArtRow;
+  });

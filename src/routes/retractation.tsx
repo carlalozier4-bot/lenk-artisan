@@ -78,7 +78,10 @@ function Retractation() {
       <h1 className="text-2xl font-semibold">Me rétracter</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Vous avez 14 jours après la réception de votre commande pour vous rétracter, sans avoir à
-        vous justifier. Les créations sur mesure ne sont pas concernées.
+        vous justifier. Les créations sur mesure ne sont pas concernées. Un coffret renvoyé fermé ou une
+        bougie jamais allumée est remboursé en entier. Une bougie allumée ou un fondant entamé a perdu de sa
+        valeur : le remboursement est alors diminué de cette perte (article L221-23 du Code de la
+        consommation).
       </p>
       {done ? (
         <div role="status" className="mt-6 rounded-2xl border bg-card p-6 text-center">

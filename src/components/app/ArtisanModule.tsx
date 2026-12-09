@@ -38,6 +38,7 @@ import {
   createQuoteFromRequest,
   deleteArt,
   generateArtLabels,
+  refundWithdrawal,
   getArtSettings,
   listArt,
   listArtView,
@@ -623,11 +624,12 @@ export const ART_MODULES: Record<string, ModuleDef> = {
   },
   "/retractations": {
     table: "art_withdrawals",
+    needs: ["art_orders"],
     pole: "Ventes",
     title: "Rétractations",
     addLabel: "Saisir une rétractation",
     description:
-      "Demandes de rétractation reçues en ligne (bouton « Me rétracter » de votre site). La cliente reçoit un accusé de réception tout de suite. Remboursez sous 14 jours avec un avoir (onglet Commandes ou Devis & factures).",
+      "Demandes de rétractation reçues en ligne (bouton « Me rétracter » de votre site). La cliente reçoit un accusé de réception tout de suite. Au retour du colis : notez l'état du produit (photos à l'appui) et la retenue éventuelle, puis « Préparer l'avoir ». Remboursement sous 14 jours.",
     defaults: { status: "Reçue" },
     kpis: ({ rows }) => [
       { label: "À traiter", value: String(rows.filter((r) => r.status === "Reçue" || r.status === "Produit retourné").length), tone: "warning" },
@@ -649,6 +651,8 @@ export const ART_MODULES: Record<string, ModuleDef> = {
           return aday(d.toISOString().slice(0, 10));
         },
       },
+      { key: "state", label: "État au retour", render: (r) => txt(r.return_state) },
+      { key: "ded", label: "Retenue", align: "right", render: (r) => (num(r.deduction) > 0 ? money(r.deduction) : "—") },
       { key: "ack", label: "Accusé envoyé", render: (r) => (r.ack_sent_at ? "oui" : <Status tone="warning">non</Status>) },
       { key: "status", label: "Statut", render: (r) => badge(r.status) },
     ],
@@ -1265,7 +1269,8 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
     quoteFrom = useServerFn(createQuoteFromRequest),
     payLink = useServerFn(artOrderPaymentLink),
     genLabels = useServerFn(generateArtLabels),
-    creditNote = useServerFn(createCreditNote);
+    creditNote = useServerFn(createCreditNote),
+    refundRet = useServerFn(refundWithdrawal);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const main = useQuery({
@@ -1436,6 +1441,24 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
     label: "",
     render: (r) => (
       <div className="flex items-center gap-1">
+        {def.table === "art_withdrawals" && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title={r.credit_document_id ? "Ouvrir l'avoir" : "Préparer l'avoir de remboursement (total − retenue)"}
+            aria-label="Préparer l'avoir de remboursement"
+            disabled={working !== ""}
+            onClick={() =>
+              void run(`ret-${r.id}`, async () => {
+                const d = await refundRet({ data: { companyId: company.id, withdrawalId: r.id } });
+                void navigate({ to: "/devis-factures", search: { doc: d.id } as never });
+                return "Avoir prêt : vérifiez-le, émettez-le, remboursez la cliente puis marquez-le « Remboursé ».";
+              })
+            }
+          >
+            <Undo2 />
+          </Button>
+        )}
         {def.table === "art_orders" && r.invoice_number && (
           <>
             <Button

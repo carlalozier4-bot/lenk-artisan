@@ -323,7 +323,7 @@ export async function notifyArtWithdrawal(db: ArtDb, withdrawalId: string) {
     fromName: marque,
     replyTo: company.reply_to_email || company.email || undefined,
     subject: `${marque} · accusé de réception de votre rétractation ${String(r["ref"])}`,
-    text: `Bonjour ${String(r["first_name"] ?? "")},\n\nNous avons bien reçu votre demande de rétractation le ${when}.\n\n${recap}\nRenvoyez le produit complet, non utilisé et dans son emballage d'origine, dans les 14 jours, à l'adresse indiquée dans nos conditions générales de vente. Le remboursement intervient dans les 14 jours suivant votre demande, et au plus tard à réception du produit.\n\nConservez cet e-mail : il vaut accusé de réception.\n\n${marque}`,
+    text: `Bonjour ${String(r["first_name"] ?? "")},\n\nNous avons bien reçu votre demande de rétractation le ${when}.\n\n${recap}\nRenvoyez le produit complet, dans son emballage d'origine, dans les 14 jours, à l'adresse indiquée dans nos conditions générales de vente. Le remboursement intervient dans les 14 jours suivant votre demande, et au plus tard à réception du produit. Un coffret fermé ou une bougie jamais allumée est remboursé en entier ; une bougie allumée ou un fondant entamé a perdu de sa valeur, et le remboursement est diminué de cette perte (article L221-23 du Code de la consommation).\n\nConservez cet e-mail : il vaut accusé de réception.\n\n${marque}`,
   });
   await db.from("art_withdrawals").update({ ack_sent_at: new Date().toISOString() }).eq("id", withdrawalId);
   const to = await ownerEmail(db, companyId, settings.notify_email);

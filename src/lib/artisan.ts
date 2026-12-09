@@ -299,6 +299,9 @@ export type ArtKey =
   | "received_on"
   | "ack_sent_at"
   | "refunded_on"
+  | "return_state"
+  | "deduction"
+  | "credit_document_id"
   | "wick"
   | "wished_on";
 export type ArtRow = { id: string } & Partial<Record<ArtKey, ArtCell>>;
@@ -911,6 +914,25 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
     { key: "items", label: "Produits concernés", kind: "text" },
     { key: "ordered_on", label: "Commandé le", kind: "date" },
     { key: "received_on", label: "Reçu le", kind: "date" },
+    {
+      key: "order_id",
+      label: "Commande concernée",
+      kind: "ref",
+      ref: { table: "art_orders" as const, label: (r: ArtRow) => [s(r.ref), s(r.invoice_number)].filter(Boolean).join(" · ") },
+    },
+    {
+      key: "return_state",
+      label: "État du produit au retour",
+      kind: "select",
+      options: ["Coffret fermé (sticker intact)", "Ouvert, bougie jamais allumée", "Bougie allumée", "Fondant entamé", "Non retourné"],
+      hint: "Prenez des photos à l'ouverture du colis : elles justifient une retenue",
+    },
+    {
+      key: "deduction",
+      label: "Retenue pour perte de valeur (€)",
+      kind: "money",
+      hint: "0 si le produit est intact. Bougie allumée : jusqu'au prix de la bougie",
+    },
     { key: "refunded_on", label: "Remboursée le", kind: "date" },
     { key: "message", label: "Message de la cliente", kind: "textarea" },
     { key: "note", label: "Note interne", kind: "textarea" },
