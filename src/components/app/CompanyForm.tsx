@@ -102,17 +102,17 @@ export function CompanyForm({company,initial,onSaved}:{company:Company|null;init
             {values.logo_data&&<Button type="button" variant="outline" size="sm" onClick={()=>{setSaved(false);setLogoChanged(true);setValues(v=>({...v,logo_data:null}));}}>Retirer</Button>}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">PNG ou JPEG. Affiché en haut de vos devis, factures et avenants (n’oubliez pas d’enregistrer à la dernière étape).</p></div>
-        {field("name","Nom commercial","text",true)}{field("siret","SIRET (14 chiffres)","text",true)}
+        {field("name","Nom commercial","text",true)}{field("siret","SIRET (14 chiffres, facultatif en attendant l’immatriculation)","text",false)}
         <div><Label htmlFor="legal-form">Statut juridique (obligatoire)</Label><select id="legal-form" required className="native-select mt-2" value={values.legal_form} onChange={e=>{const f=e.target.value;const opts=taxRegimesFor(f);setSaved(false);setValues(v=>({...v,legal_form:f,tax_regime:opts.some(o=>o.value===v.tax_regime)?v.tax_regime:opts.length===1?opts[0]!.value:""}));}}><option value="">Choisir mon statut…</option>{LEGAL_FORMS.map(f=><option key={f.value} value={f.value}>{f.value}</option>)}</select><p className="mt-2 text-xs text-muted-foreground">Détermine votre comptabilité : livre de comptes simplifié pour une micro-entreprise, comptabilité complète avec FEC pour une société.</p></div>{field("rcs","RCS / RM (ex. RM Orléans)")}
-        {field("trades","Activités de l'entreprise (ex. Négoce VO, Dépôt-vente)")}
-        {field("email","Email professionnel","email",true)}{field("phone","Téléphone")}{field("address","Adresse de l'établissement")}
+        {field("trades","Activités de l'entreprise (ex. Bougies, Savons)")}
+        {field("email","Email professionnel","email",true)}{field("phone","Téléphone")}{field("address","Adresse de l'atelier")}
         {field("iban","IBAN professionnel")}{field("bic","BIC")}{field("bank_name","Banque")}
         {field("tva_number","N° TVA intracommunautaire",undefined,false,franchise?"Inutile tant que vous êtes en franchise en base.":undefined)}
       </>}
       {step===2&&<>
-        {field("decennale_insurer","Assureur responsabilité civile professionnelle & garage")}{field("decennale_policy","N° de contrat d'assurance garage (dont W garage)")}
+        {field("decennale_insurer","Assureur responsabilité civile professionnelle")}{field("decennale_policy","N° de contrat d'assurance RC pro")}
         {field("insurance_zone","Médiateur de la consommation",undefined,false,"Obligatoire pour vendre à des particuliers : son nom et ses coordonnées figurent sur vos bons de commande et CGV.")}{field("rc_pro_policy","N° police RC Pro")}
-        {field("qualibat_number","N° de récépissé de déclaration en préfecture",undefined,false,"Revendeur d'objets mobiliers usagés (Cerfa 11733*02), obligatoire pour tenir un livre de police. Il figure sur vos bons de commande et factures.")}
+        
       </>}
       {step===3&&<>
         <div><Label htmlFor="tax-regime">Régime fiscal</Label><select id="tax-regime" required className="native-select mt-2" value={values.tax_regime} onChange={e=>set("tax_regime",e.target.value)}><option value="">Choisir…</option>{taxRegimesFor(values.legal_form).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>{!values.legal_form&&<p className="mt-2 text-xs text-muted-foreground">Choisissez d’abord votre statut juridique (étape 1).</p>}</div>
