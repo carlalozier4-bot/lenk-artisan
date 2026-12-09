@@ -1,0 +1,22 @@
+# Importe une seule fois les données du classeur « Petit théâtre de cire - Gestion (LENK OS) » dans la base LENK Artisans.
+# Les scripts refusent de tourner deux fois (catalogue ou fiches déjà présents). Lancement manuel uniquement.
+name: Importer les données Petit théâtre de cire
+on:
+  workflow_dispatch:
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Garde-fou - base Artisans uniquement"
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          case "$DATABASE_URL" in *erivqfrdfhfhswlqbdgp*|*qhojikwtpykwvfhmmrul*|*cnpzzvpttdyeaqteqrew*|*acrntdiwmxrtnzujojbt*) echo "::error::Mauvaise base."; exit 1 ;; esac
+          case "$DATABASE_URL" in *obxkakpjnsbunpckfelk*) echo "Base LENK Artisans." ;; *) echo "::error::Le secret ne pointe pas vers la base Artisans."; exit 1 ;; esac
+      - name: Import
+        env:
+          DATABASE_URL: ${{ secrets.LENK_ARTISAN_DATABASE_URL }}
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f supabase/artisan-seed/petit-theatre-de-cire.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f supabase/artisan-seed/petit-theatre-de-cire-clp.sql
