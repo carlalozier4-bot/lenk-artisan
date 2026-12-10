@@ -29,15 +29,31 @@ async function db() {
   return supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
 }
 
+/** Le paiement en ligne est-il prêt (compte Stripe connecté et actif) pour cette boutique ? */
+async function paiementPret(s: import("@supabase/supabase-js").SupabaseClient, slug: string) {
+  const { data } = await s
+    .from("art_settings")
+    .select("company_id")
+    .eq("public_slug", slug)
+    .eq("public_enabled", true)
+    .maybeSingle();
+  const companyId = (data as { company_id?: string } | null)?.company_id;
+  if (!companyId) return false;
+  const { stripeReady } = await import("@/lib/artisan-stripe.server");
+  return !!(await stripeReady(s as never, companyId));
+}
+
 async function get(request: Request) {
   const slug = slugOf(request);
   if (!/^[a-z0-9-]{3,60}$/.test(slug)) return json({ ok: false, raison: "boutique" }, 404);
-  const { data, error } = await (await db()).rpc("art_public_catalog", { p_slug: slug });
+  const s = await db();
+  const { data, error } = await s.rpc("art_public_catalog", { p_slug: slug });
   if (error) return json({ ok: false, raison: "erreur" }, 500);
   return data
     ? json({
         ...(data as Record<string, unknown>),
         stock: stockMap((data as { produits?: unknown }).produits),
+        paiement_en_ligne: await paiementPret(s, slug),
       })
     : json({ ok: false, raison: "boutique" }, 404);
 }
@@ -70,6 +86,10 @@ async function post(request: Request) {
     }
     return json(w, wr.ok ? 200 : 409);
   }
+  // Une précommande se paie tout de suite : sans paiement en ligne prêt, on n'enregistre rien.
+  const estPrecommande = p["type"] !== "devis" && p["type"] !== "attente";
+  if (estPrecommande && !(await paiementPret(s, slug)))
+    return json({ ok: false, raison: "paiement" }, 409);
   const { data, error } = await s.rpc("art_public_submit", { p_slug: slug, p });
   if (error) return json({ ok: false, raison: "erreur" }, 500);
   const res = data as { ok: boolean; id?: string; type?: string };
