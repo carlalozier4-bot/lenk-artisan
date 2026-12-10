@@ -53,3 +53,24 @@ describe("fondant au poids (classeur)", () => {
     expect(ro.lines[0]!.fragranceG).toBe(1.8);
   });
 });
+
+import { treasuryForecast } from "./artisan";
+describe("trésorerie", () => {
+  it("met à jour le solde du jour et prévoit les 90 jours", () => {
+    const r = treasuryForecast({
+      today: "2027-01-10",
+      balance: 300,
+      balanceOn: "2027-01-01",
+      receipts: [{ id: "a", paid_on: "2027-01-05", total_ttc: 39 }],
+      expenses: [{ id: "b", spent_on: "2027-01-03", amount_ttc: 20 }],
+      orders: [{ id: "c", ref: "CMD-1", payment_status: "En attente", status: "À préparer", ordered_on: "2027-01-09", total_ttc: 37 }],
+      documents: [],
+      fixedCosts: [{ id: "d", name: "Canva", amount: 12, frequency: "Mensuelle", since_on: "2026-12-15", active: true }],
+      monthly: [{ id: "e", month: "2026-12-01", urssaf_due: 5, declare_before: "2027-01-31", paid_on: null }],
+    });
+    expect(r.today).toBe(319);
+    expect(r.rows[0]).toMatchObject({ date: "2027-01-15", amount: -12 });
+    expect(r.rows.find((x) => x.kind === "Encaissement attendu")).toMatchObject({ date: "2027-01-16", amount: 37 });
+    expect(r.rows.filter((x) => x.kind === "Charge fixe")).toHaveLength(3);
+  });
+});

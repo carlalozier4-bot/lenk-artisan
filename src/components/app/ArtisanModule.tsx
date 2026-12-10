@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { DataTable, Kpi, KpiGrid, PageHeader, Panel, Status, type Col } from "./ui";
 import { DictateButton } from "./VoiceDictation";
+import { ArtExpenseScan } from "./ArtExpenseScan";
 import {
   artOrderPaymentLink,
   convertReservation,
@@ -132,6 +133,15 @@ const custName = (ctx: Ctx, id: unknown) => {
 };
 const sum = (rows: ArtRow[], k: string) => rows.reduce((a, r) => a + num(acol(r, k)), 0);
 const thisMonth = (v: unknown) => String(v ?? "").slice(0, 7) === today().slice(0, 7);
+
+const extLink = (u: unknown, label: string) =>
+  typeof u === "string" && /^https:\/\//.test(u) ? (
+    <a href={u} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+      {label}
+    </a>
+  ) : (
+    "—"
+  );
 
 export const ART_MODULES: Record<string, ModuleDef> = {
   /* ───────────── Ventes ───────────── */
@@ -583,6 +593,11 @@ export const ART_MODULES: Record<string, ModuleDef> = {
         },
       },
       {
+        key: "drive",
+        label: "Étiquette (Drive)",
+        render: (r) => extLink(byId(ctx, "art_sds", r.sds_id)?.label_image_url, "voir l'image"),
+      },
+      {
         key: "class",
         label: "Classement",
         render: (r) => {
@@ -725,6 +740,8 @@ export const ART_MODULES: Record<string, ModuleDef> = {
           ),
       },
       { key: "class", label: "Classement", render: (r) => txt(r.classification) },
+      { key: "img", label: "Étiquette", render: (r) => extLink(r.label_image_url, "image") },
+      { key: "file", label: "Fiche", render: (r) => extLink(r.file_url, "fichier") },
     ],
   },
   /* ───────────── Stock ───────────── */
@@ -844,11 +861,12 @@ export const ART_MODULES: Record<string, ModuleDef> = {
   /* ───────────── Argent ───────────── */
   "/depenses": {
     table: "art_expenses",
+    needs: ["art_materials"],
     pole: "Argent",
     title: "Dépenses",
     addLabel: "Nouvelle dépense",
     description:
-      "Registre des achats : chaque dépense avec son justificatif. Le résultat du mois et le tableau de bord se mettent à jour tout seuls.",
+      "Registre des achats. « Lire un ticket » : prenez la photo, l'IA remplit la dépense et fait entrer les matières reconnues dans le stock, avec leur prix. Le résultat du mois et le prix de revient se mettent à jour tout seuls.",
     defaults: { category: "Matières premières" },
     kpis: ({ rows }) => [
       {
@@ -1629,6 +1647,7 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
         description={def.description}
         actions={
           <div className="flex flex-wrap gap-2">
+            {def.table === "art_expenses" && <ArtExpenseScan company={company} materials={ctx.refs.art_materials ?? []} />}
             {def.table === "art_labels" && (
               <Button
                 variant="outline"
@@ -1732,6 +1751,14 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
               );
               return (
                 <>
+                  {(() => {
+                    const img = byId(ctx, "art_sds", labelView.sds_id)?.label_image_url;
+                    return typeof img === "string" && img.startsWith("https://") ? (
+                      <p className="text-sm">
+                        Votre étiquette avec pictogrammes, dans Google Drive : {extLink(img, "ouvrir l'image")}
+                      </p>
+                    ) : null;
+                  })()}
                   <pre className="whitespace-pre-wrap rounded-md border bg-muted/40 p-4 text-xs leading-relaxed">
                     {text}
                   </pre>

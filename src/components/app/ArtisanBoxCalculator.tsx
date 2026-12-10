@@ -12,20 +12,43 @@ export function ArtisanBoxCalculator({ company }: { company: Company }) {
   const products = refs.data?.art_products ?? [];
   const pieces = refs.data?.art_pieces ?? [];
   const stock = refs.data?.art_material_stock ?? [];
-  const [productId, setProductId] = useState("");
+  const [productId, setProductId] = useState("tous");
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [boxes, setBoxes] = useState(3);
   const [loss, setLoss] = useState(10);
-  const chosen =
-    productId || String(products.find((p) => pieces.some((x) => x.product_id === p.id))?.id ?? "");
-  const res = useMemo(
-    () =>
-      boxPour(
-        pieces.filter((p) => p.product_id === chosen && p.on_sale !== false),
-        boxes,
-        loss,
-      ),
-    [pieces, chosen, boxes, loss],
+  const boxed = products.filter((p) =>
+    pieces.some((x) => x.product_id === p.id && x.on_sale !== false),
   );
+  const countOf = (id: string) => counts[id] ?? 3;
+  const res = useMemo(() => {
+    const sets =
+      productId === "tous"
+        ? boxed.map((p) => ({ p, n: countOf(p.id) }))
+        : boxed.filter((p) => p.id === productId).map((p) => ({ p, n: boxes }));
+    const parts = sets.map(({ p, n }) => {
+      const r = boxPour(
+        pieces.filter((x) => x.product_id === p.id && x.on_sale !== false),
+        n,
+        loss,
+      );
+      return {
+        ...r,
+        lines: r.lines.map((l) => ({
+          ...l,
+          name:
+            productId === "tous" ? `${String(p.name)} · ${l.name.replace(/^.*?:\s*/, "")}` : l.name,
+        })),
+      };
+    });
+    const lines = parts.flatMap((x) => x.lines);
+    return {
+      lines,
+      waxG: Math.round(parts.reduce((a, x) => a + x.waxG, 0) * 10) / 10,
+      fragranceG: Math.round(parts.reduce((a, x) => a + x.fragranceG, 0) * 10) / 10,
+      missing: parts.reduce((a, x) => a + x.missing, 0),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pieces, productId, boxes, loss, counts, boxed.length]);
   const available = (id: string | null) => {
     const m = id ? stock.find((x) => x.id === id) : undefined;
     return m ? Number(acol(m, "remaining") ?? 0) : null;
@@ -42,28 +65,31 @@ export function ArtisanBoxCalculator({ company }: { company: Company }) {
             <select
               id="box-product"
               className="native-select mt-1 w-full"
-              value={chosen}
+              value={productId}
               onChange={(e) => setProductId(e.target.value)}
             >
-              {products.map((p) => (
+              <option value="tous">Tous les coffrets (comme le classeur)</option>
+              {boxed.map((p) => (
                 <option key={p.id} value={p.id}>
                   {String(p.name)}
                 </option>
               ))}
             </select>
           </div>
-          <div>
-            <Label htmlFor="box-n">Nombre de coffrets</Label>
-            <Input
-              id="box-n"
-              type="number"
-              min={1}
-              step="1"
-              className="mt-1"
-              value={boxes}
-              onChange={(e) => setBoxes(Number(e.target.value))}
-            />
-          </div>
+          {productId !== "tous" && (
+            <div>
+              <Label htmlFor="box-n">Nombre de coffrets</Label>
+              <Input
+                id="box-n"
+                type="number"
+                min={1}
+                step="1"
+                className="mt-1"
+                value={boxes}
+                onChange={(e) => setBoxes(Number(e.target.value))}
+              />
+            </div>
+          )}
           <div>
             <Label htmlFor="box-loss">Perte (%)</Label>
             <Input
@@ -77,6 +103,24 @@ export function ArtisanBoxCalculator({ company }: { company: Company }) {
             />
           </div>
         </div>
+        {productId === "tous" && (
+          <div className="grid gap-3 sm:grid-cols-4">
+            {boxed.map((p) => (
+              <div key={p.id}>
+                <Label htmlFor={`box-n-${p.id}`}>{String(p.name)} (coffrets)</Label>
+                <Input
+                  id={`box-n-${p.id}`}
+                  type="number"
+                  min={0}
+                  step="1"
+                  className="mt-1"
+                  value={countOf(p.id)}
+                  onChange={(e) => setCounts((c) => ({ ...c, [p.id]: Number(e.target.value) }))}
+                />
+              </div>
+            ))}
+          </div>
+        )}
         <KpiGrid>
           <Kpi label="Cire à peser (total)" value={`${res.waxG} g`} />
           <Kpi label="Parfum à peser (total)" value={`${res.fragranceG} g`} />

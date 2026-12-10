@@ -302,6 +302,9 @@ export type ArtKey =
   | "return_state"
   | "deduction"
   | "credit_document_id"
+  | "purchase_cost"
+  | "label_image_url"
+  | "file_url"
   | "wick"
   | "wished_on";
 export type ArtRow = { id: string } & Partial<Record<ArtKey, ArtCell>>;
@@ -598,6 +601,12 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
     },
     { key: "price_ttc", label: "Prix de vente TTC (€)", kind: "money" },
     {
+      key: "purchase_cost",
+      label: "Prix d'achat unitaire (€)",
+      kind: "money",
+      hint: "Pour ce que vous achetez et revendez tel quel (brûle-parfum, éteignoir…). Ajouté au coût de revient",
+    },
+    {
       key: "tooling_share",
       label: "Part des moules et du matériel (€ par exemplaire)",
       kind: "money",
@@ -742,6 +751,8 @@ export const ART_FIELDS: Record<ArtTable, ArtField[]> = {
     { key: "contains", label: "Substances à nommer (« Contient »)", kind: "textarea" },
     { key: "classification", label: "Classement", kind: "text" },
     { key: "source_file", label: "Fiche source (fournisseur)", kind: "text" },
+    { key: "label_image_url", label: "Image de l'étiquette (lien Google Drive)", kind: "text", hint: "Lien « Partager » du fichier Etiquette-….png" },
+    { key: "file_url", label: "Fiche de sécurité (lien Google Drive)", kind: "text" },
     { key: "notes", label: "Notes", kind: "textarea" },
   ],
   art_orders: [
@@ -1546,4 +1557,67 @@ export function boxPour(pieces: readonly ArtRow[], boxes: number, lossPct = 5, d
     fragranceG: Math.round(lines.reduce((a, l) => a + l.fragranceG, 0) * 10) / 10,
     missing: lines.filter((l) => l.volumeMl === null).length,
   };
+}
+
+/* ---------- Trésorerie : aujourd'hui (J0) et 90 jours ---------- */
+export type CashEvent = { date: string; label: string; amount: number; kind: "Encaissement attendu" | "Charge fixe" | "URSSAF" };
+const addDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+/**
+ * Solde du jour = dernier solde saisi + recettes encaissées depuis − dépenses payées depuis.
+ * Prévision 90 jours : commandes en attente (sous 7 jours), factures émises (30 jours après émission),
+ * charges fixes actives (au jour de leur début, selon leur fréquence), URSSAF non payée (date limite de déclaration).
+ */
+export function treasuryForecast(i: {
+  today: string;
+  balance: number | null;
+  balanceOn: string | null;
+  receipts: readonly ArtRow[];
+  expenses: readonly ArtRow[];
+  orders: readonly ArtRow[];
+  documents: readonly ArtRow[];
+  fixedCosts: readonly ArtRow[];
+  monthly: readonly ArtRow[];
+  days?: number;
+}) {
+  const end = addDays(i.today, i.days ?? 90);
+  const since = i.balanceOn ?? "0000-01-01";
+  const inRange = (d: unknown) => typeof d === "string" && d > since && d <= i.today;
+  const cashedSince = i.receipts.filter((r) => inRange(r.paid_on)).reduce((a, r) => a + n(r.total_ttc), 0);
+  const spentSince = i.expenses.filter((r) => inRange(r.spent_on)).reduce((a, r) => a + n(r.amount_ttc), 0);
+  const today = i.balance == null ? null : Math.round((i.balance + cashedSince - spentSince) * 100) / 100;
+  const ev: CashEvent[] = [];
+  const clamp = (d: string) => (d < i.today ? i.today : d);
+  for (const o of i.orders) {
+    if (o.payment_status !== "En attente" || o.status === "Annulée" || !(n(o.total_ttc) > 0)) continue;
+    ev.push({ date: clamp(addDays(s(o.ordered_on) || i.today, 7)), label: `Commande ${s(o.ref)}`, amount: n(o.total_ttc), kind: "Encaissement attendu" });
+  }
+  for (const d of i.documents) {
+    if (d.kind !== "Facture" || d.status !== "Émise") continue;
+    ev.push({ date: clamp(addDays(s(d.issued_on) || i.today, 30)), label: `Facture ${s(d.ref)}`, amount: n(d.total_ttc), kind: "Encaissement attendu" });
+  }
+  const step: Record<string, number> = { Mensuelle: 1, Trimestrielle: 3, Semestrielle: 6, Annuelle: 12 };
+  for (const f of i.fixedCosts) {
+    if (f.active === false || !(n(f.amount) > 0)) continue;
+    const every = step[s(f.frequency)] ?? 1;
+    let d = new Date(`${s(f.since_on) || i.today}T12:00:00Z`);
+    while (d.toISOString().slice(0, 10) <= i.today) d.setUTCMonth(d.getUTCMonth() + every);
+    for (; d.toISOString().slice(0, 10) <= end; d.setUTCMonth(d.getUTCMonth() + every))
+      ev.push({ date: d.toISOString().slice(0, 10), label: s(f.name), amount: -n(f.amount), kind: "Charge fixe" });
+  }
+  for (const m of i.monthly) {
+    if (m.paid_on || !(n(m.urssaf_due) > 0)) continue;
+    const due = s(m.declare_before);
+    if (!due || due > end) continue;
+    ev.push({ date: clamp(due), label: `URSSAF ${s(m.month).slice(0, 7)}`, amount: -n(m.urssaf_due), kind: "URSSAF" });
+  }
+  ev.sort((a, b) => a.date.localeCompare(b.date));
+  let run = today ?? 0;
+  const rows = ev.map((e) => ({ ...e, balance: Math.round((run += e.amount) * 100) / 100 }));
+  const at = (d: string) => rows.filter((r) => r.date <= d).at(-1)?.balance ?? today ?? 0;
+  const low = rows.reduce((m, r) => (r.balance < m.balance ? { balance: r.balance, date: r.date } : m), { balance: today ?? 0, date: i.today });
+  return { today, cashedSince, spentSince, rows, in30: at(addDays(i.today, 30)), in90: at(end), low };
 }

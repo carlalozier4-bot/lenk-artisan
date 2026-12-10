@@ -601,7 +601,7 @@ export function ArtisanCalculator({ company }: { company: Company }) {
     fragrancePct: 10,
     dyePct: 0,
     units: 3,
-    lossPct: 5,
+    lossPct: 10,
     targetG: 25,
   });
   const [mode, setMode] = useState<"bougie" | "fondant">("bougie");
