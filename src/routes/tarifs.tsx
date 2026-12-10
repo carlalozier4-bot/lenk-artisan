@@ -76,7 +76,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "Que signifie l'engagement de 24 mois ?",
-    "Les frais de fonctionnement des offres Essentiel et Accompagné sont dus pendant 24 mois à compter de l'achat : c'est un engagement ferme. Si vous résiliez avant la fin des 24 mois, les mensualités restantes jusqu'au 24e mois restent dues. Au-delà, ils se poursuivent chaque mois au tarif définitif de votre grille et vous pouvez les arrêter quand vous le souhaitez, en respectant le préavis prévu aux conditions générales.",
+    "Les frais de fonctionnement des offres Essentiel et Accompagné sont dus pendant 24 mois à compter de l'achat : c'est un engagement ferme. Si vous résiliez avant la fin des 24 mois, les mensualités restantes jusqu'au 24e mois restent dues. En cas de retour ultérieur, la souscription se fait aux tarifs en vigueur à ce moment-là, sans remise, palier acquis ni offre de lancement. Au-delà, ils se poursuivent chaque mois au tarif définitif de votre grille et vous pouvez les arrêter quand vous le souhaitez, en respectant le préavis prévu aux conditions générales.",
   ],
   [
     "Comment fonctionne le paiement en 3 fois ?",

@@ -72,7 +72,7 @@ function Cgu() {
 
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">Article 3 — Résiliation</h2>
-          <p>L’Abonnement se résilie à tout moment, avec effet à la fin du mois payé. Pour les offres Essentiel et Accompagné, les frais de fonctionnement font l’objet d’un engagement ferme de 24 mois : en cas de résiliation avant son terme, les mensualités restant à courir jusqu’au 24e mois deviennent exigibles ; au-delà, le contrat se résilie à tout moment. L’Éditeur peut le résilier de plein droit, après mise en demeure restée sans effet pendant 15 jours, en cas de non-paiement. La résiliation ne dispense pas le Client des sommes dues pour la période écoulée. Les données du Client peuvent être exportées pendant 30 jours après la résiliation, puis supprimées.</p>
+          <p>L’Abonnement se résilie à tout moment, avec effet à la fin du mois payé. Pour les offres Essentiel et Accompagné, les frais de fonctionnement font l’objet d’un engagement ferme de 24 mois : en cas de résiliation avant son terme, les mensualités restant à courir jusqu’au 24e mois deviennent exigibles ; au-delà, le contrat se résilie à tout moment. Un client qui revient après une résiliation souscrit aux tarifs en vigueur à cette date, sans remise, palier acquis ni offre de lancement. L’Éditeur peut le résilier de plein droit, après mise en demeure restée sans effet pendant 15 jours, en cas de non-paiement. La résiliation ne dispense pas le Client des sommes dues pour la période écoulée. Les données du Client peuvent être exportées pendant 30 jours après la résiliation, puis supprimées.</p>
         </section>
 
         <p><Link to="/auth" className="underline">Retour à la connexion</Link></p>
