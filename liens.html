@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liens · Petit théâtre de cire</title>
+<meta name="robots" content="index,follow">
+<link rel="icon" href="/img/logo.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Raleway:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<script src="/config.js" defer></script>
+<meta property="og:title" content="Petit théâtre de cire">
+<meta property="og:description" content="Une odeur, une scène, un moment à toi. Précommandes ouvertes.">
+<meta property="og:image" content="https://petit-theatre-de-cire.vercel.app/img/apercu.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.liens{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:56px 22px 40px;text-align:center;background:radial-gradient(ellipse 70% 45% at 50% 0%,rgba(255,206,130,.25),transparent 70%),radial-gradient(ellipse at 50% 120%,#4A1418,var(--nuit) 60%)}
+.liens img{width:120px;height:120px;object-fit:cover;border-radius:50%;box-shadow:0 0 0 3px var(--or),0 0 60px rgba(255,190,110,.45);margin-bottom:16px}
+.liens h1{font-size:2.4rem;color:var(--or-clair)}
+.liens .accroche{font-family:var(--serif);font-style:italic;font-size:1.3rem;color:var(--doux);margin:6px 0 26px}
+.liste{width:100%;max-width:440px;display:flex;flex-direction:column;gap:14px}
+.lien{display:flex;align-items:center;gap:14px;text-decoration:none;padding:16px 20px;border:1px solid var(--trait);border-radius:16px;background:rgba(255,255,255,.04);transition:.25s;text-align:left}
+.lien:hover{border-color:var(--or);transform:translateY(-3px) scale(1.01);box-shadow:0 0 30px -10px rgba(240,200,120,.6)}
+.lien b{display:block;font-family:var(--serif);font-size:1.35rem;color:var(--creme)}
+.lien small{color:var(--doux);font-size:.85rem}
+.lien .ico{flex:0 0 42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;background:rgba(212,175,106,.15);color:var(--or)}
+.lien.vedette-lien{background:linear-gradient(135deg,rgba(212,175,106,.35),rgba(110,26,28,.4));border-color:var(--or)}
+.liens footer{background:none;border:0;padding:30px 0 0}
+</style>
+</head>
+<body>
+<main class="liens">
+  <img src="/img/logo.webp" alt="Petit théâtre de cire">
+  <h1>Petit théâtre de cire</h1>
+  <p class="accroche">Une odeur, une scène, un moment à toi.</p>
+  <div class="liste">
+    <a class="lien vedette-lien" href="/#programme"><span class="ico">✦</span><span><b>Précommander un coffret</b><small>Zeste, Brioche chaude, Hammam blanc · envoi fin décembre</small></span></a>
+    <a class="lien" href="/#rideau-rouge"><span class="ico">♥</span><span><b>Rideau rouge</b><small>Coffret Saint-Valentin · édition limitée</small></span></a>
+    <a class="lien" href="/#accessoires"><span class="ico">✧</span><span><b>Les accessoires</b><small>Brûle-parfum, éteignoir, coupelle, duo de fondants</small></span></a>
+    <a class="lien" href="/#sur-mesure"><span class="ico">✎</span><span><b>Sur mesure</b><small>Ta bougie, tes parfums · devis gratuit</small></span></a>
+    <a class="lien" href="/#evenements"><span class="ico">❀</span><span><b>Événements</b><small>Anniversaire, baptême, mariage · le catalogue</small></span></a>
+    <a class="lien" href="/#questions"><span class="ico">?</span><span><b>Questions fréquentes</b><small>Envoi, paiement, contenu des coffrets</small></span></a>
+    <a class="lien" data-lien="tiktok" href="https://www.tiktok.com/@fruitora.stories" target="_blank" rel="noopener"><span class="ico">♪</span><span><b>TikTok</b><small>Les coulisses en vidéo</small></span></a>
+    <a class="lien" data-lien="instagram" href="https://www.instagram.com/petit_theatre_de_cire/" target="_blank" rel="noopener"><span class="ico">◎</span><span><b>Instagram</b><small>Écris-moi en message</small></span></a>
+  </div>
+  <footer><p class="fin">Le rideau se lève sur ton moment.</p></footer>
+</main>
+</body></html>
