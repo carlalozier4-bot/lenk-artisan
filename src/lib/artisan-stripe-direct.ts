@@ -7,33 +7,51 @@
  *   STRIPE_DIRECT_COMPANY_ID      identifiant LENK de l'entreprise concernée (une seule entreprise par clé)
  *   STRIPE_DIRECT_KEY             clé du compte Stripe de l'artisane (droit d'écriture « Checkout Sessions »)
  *   STRIPE_DIRECT_WEBHOOK_SECRET  secret whsec_… de l'endpoint classique /api/stripe-direct-webhook de ce compte
+ *   STRIPE_DIRECT_MODE            « test » pour essayer avec STRIPE_DIRECT_TEST_KEY / STRIPE_DIRECT_TEST_WEBHOOK_SECRET
  * Le paiement est créé sans en-tête Stripe-Account ; le webhook est un endpoint ordinaire du compte (pas Connect).
  */
 
-export type DirectConfig = { key: string; webhookSecret: string };
+export type DirectConfig = { key: string; webhookSecret: string; mode: "live" | "test" };
 type Env = Record<string, string | undefined>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KEY = /^(rk|sk)_(live|test)_[A-Za-z0-9]+$/;
+
+/**
+ * Interrupteur STRIPE_DIRECT_MODE : « test » → STRIPE_DIRECT_TEST_KEY + STRIPE_DIRECT_TEST_WEBHOOK_SECRET
+ * (clé rk_test_/sk_test_ obligatoire) ; toute autre valeur → mode réel, clé rk_live_/sk_live_ obligatoire.
+ * Ainsi une clé de test ne peut jamais servir en « réel », ni l'inverse.
+ */
+export function directMode(env: Env): "live" | "test" {
+  return (env["STRIPE_DIRECT_MODE"] ?? "").trim().toLowerCase() === "test" ? "test" : "live";
+}
+const names = (mode: "live" | "test") =>
+  mode === "test"
+    ? { key: "STRIPE_DIRECT_TEST_KEY", secret: "STRIPE_DIRECT_TEST_WEBHOOK_SECRET" }
+    : { key: "STRIPE_DIRECT_KEY", secret: "STRIPE_DIRECT_WEBHOOK_SECRET" };
+const keyOk = (key: string, mode: "live" | "test") =>
+  new RegExp(`^(rk|sk)_${mode}_[A-Za-z0-9]+$`).test(key);
 
 /** Configuration du mode direct pour cette entreprise, ou null si elle n'est pas concernée ou incomplète. */
 export function directConfig(env: Env, companyId: string): DirectConfig | null {
   const company = (env["STRIPE_DIRECT_COMPANY_ID"] ?? "").trim().toLowerCase();
-  const key = (env["STRIPE_DIRECT_KEY"] ?? "").trim();
-  const webhookSecret = (env["STRIPE_DIRECT_WEBHOOK_SECRET"] ?? "").trim();
+  const mode = directMode(env);
+  const n = names(mode);
+  const key = (env[n.key] ?? "").trim();
+  const webhookSecret = (env[n.secret] ?? "").trim();
   if (!UUID.test(company) || company !== companyId.trim().toLowerCase()) return null;
-  if (!KEY.test(key) || !webhookSecret.startsWith("whsec_")) return null;
-  return { key, webhookSecret };
+  if (!keyOk(key, mode) || !webhookSecret.startsWith("whsec_")) return null;
+  return { key, webhookSecret, mode };
 }
 
 /** Ce qui manque pour activer le mode direct (affiché à l'artisane, sans jamais montrer de valeur). */
 export function directMissing(env: Env, companyId: string): string[] {
   const out: string[] = [];
+  const mode = directMode(env);
+  const n = names(mode);
   const company = (env["STRIPE_DIRECT_COMPANY_ID"] ?? "").trim().toLowerCase();
   if (company !== companyId.trim().toLowerCase()) out.push("STRIPE_DIRECT_COMPANY_ID");
-  if (!KEY.test((env["STRIPE_DIRECT_KEY"] ?? "").trim())) out.push("STRIPE_DIRECT_KEY");
-  if (!(env["STRIPE_DIRECT_WEBHOOK_SECRET"] ?? "").trim().startsWith("whsec_"))
-    out.push("STRIPE_DIRECT_WEBHOOK_SECRET");
+  if (!keyOk((env[n.key] ?? "").trim(), mode)) out.push(n.key);
+  if (!(env[n.secret] ?? "").trim().startsWith("whsec_")) out.push(n.secret);
   return out;
 }
 

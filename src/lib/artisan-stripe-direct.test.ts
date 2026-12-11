@@ -22,12 +22,31 @@ describe("mode compte direct : configuration", () => {
     expect(directConfig(env, CO)).toEqual({
       key: "rk_live_abc123",
       webhookSecret: "whsec_test_secret",
+      mode: "live",
     });
     expect(directConfig(env, CO.toUpperCase())).not.toBeNull();
     expect(directConfig(env, "00000000-0000-0000-0000-000000000000")).toBeNull();
     expect(directConfig({ ...env, STRIPE_DIRECT_KEY: "pk_live_x" }, CO)).toBeNull();
     expect(directConfig({ ...env, STRIPE_DIRECT_WEBHOOK_SECRET: "" }, CO)).toBeNull();
     expect(directConfig({}, CO)).toBeNull();
+  });
+  it("bascule en test avec les variables de test, et refuse les clés du mauvais mode", () => {
+    const testEnv = {
+      ...env,
+      STRIPE_DIRECT_MODE: "test",
+      STRIPE_DIRECT_TEST_KEY: "rk_test_xyz",
+      STRIPE_DIRECT_TEST_WEBHOOK_SECRET: "whsec_t",
+    };
+    expect(directConfig(testEnv, CO)).toEqual({
+      key: "rk_test_xyz",
+      webhookSecret: "whsec_t",
+      mode: "test",
+    });
+    expect(directConfig({ ...testEnv, STRIPE_DIRECT_TEST_KEY: "rk_live_abc" }, CO)).toBeNull();
+    expect(directConfig({ ...env, STRIPE_DIRECT_KEY: "rk_test_abc" }, CO)).toBeNull();
+    expect(directMissing({ STRIPE_DIRECT_COMPANY_ID: CO, STRIPE_DIRECT_MODE: "test" }, CO)).toEqual(
+      ["STRIPE_DIRECT_TEST_KEY", "STRIPE_DIRECT_TEST_WEBHOOK_SECRET"],
+    );
   });
   it("dit ce qui manque, sans montrer de valeur", () => {
     expect(directMissing(env, CO)).toEqual([]);

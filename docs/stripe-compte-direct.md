@@ -11,6 +11,7 @@ sans en-tête `Stripe-Account`, et reçoit les paiements par un **webhook classi
 | `STRIPE_DIRECT_COMPANY_ID` | identifiant LENK de l'entreprise (une seule entreprise par clé) |
 | `STRIPE_DIRECT_KEY` | clé restreinte `rk_live_…` du compte de l'artisane |
 | `STRIPE_DIRECT_WEBHOOK_SECRET` | secret `whsec_…` de l'endpoint ci-dessous |
+| `STRIPE_DIRECT_MODE` | `test` pour essayer avec `STRIPE_DIRECT_TEST_KEY` (`rk_test_…`) et `STRIPE_DIRECT_TEST_WEBHOOK_SECRET` ; vide ou autre = réel |
 
 Clé restreinte, droits minimum : **Checkout Sessions : écriture**. Facultatif : **Comptes (Connect) : lecture**
 pour que le logiciel lise `charges_enabled` (sinon il vérifie la clé en lisant les sessions Checkout).
