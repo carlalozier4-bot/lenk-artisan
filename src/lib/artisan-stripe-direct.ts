@@ -94,3 +94,66 @@ export function preorderItems(input: {
 
 export const itemsTotalCents = (items: CheckoutItem[]) =>
   items.reduce((t, i) => t + i.amountCents * i.quantity, 0);
+
+/* ───────── Apparence de la page de paiement Stripe ───────── */
+
+const FONTS = new Set([
+  "be_vietnam_pro",
+  "bitter",
+  "chakra_petch",
+  "default",
+  "hahmlet",
+  "inconsolata",
+  "inter",
+  "lato",
+  "lora",
+  "m_plus_1_code",
+  "montserrat",
+  "noto_sans",
+  "noto_sans_jp",
+  "noto_serif",
+  "nunito",
+  "open_sans",
+  "pridi",
+  "pt_sans",
+  "pt_serif",
+  "raleway",
+  "roboto",
+  "roboto_slab",
+  "source_sans_pro",
+  "titillium_web",
+  "ubuntu_mono",
+  "zen_maru_gothic",
+]);
+const BORDERS = new Set(["pill", "rectangular", "rounded"]);
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export type CheckoutBranding = {
+  display_name?: string;
+  background_color?: string;
+  button_color?: string;
+  font_family?: string;
+  border_style?: string;
+};
+
+/**
+ * STRIPE_DIRECT_BRANDING = « fond,bouton,police,bords », ex. « #140B0C,#D4AF6A,raleway,pill ».
+ * Toute valeur invalide est ignorée (jamais d'échec du paiement à cause de l'apparence).
+ */
+export function checkoutBranding(env: Env, displayName: string): CheckoutBranding {
+  const [bg, btn, font, border] = (env["STRIPE_DIRECT_BRANDING"] ?? "")
+    .split(",")
+    .map((x) => x.trim());
+  const out: CheckoutBranding = {};
+  const name = displayName.trim().slice(0, 100);
+  if (name) out.display_name = name;
+  if (bg && HEX.test(bg)) out.background_color = bg;
+  if (btn && HEX.test(btn)) out.button_color = btn;
+  if (font && FONTS.has(font.toLowerCase())) out.font_family = font.toLowerCase();
+  if (border && BORDERS.has(border.toLowerCase())) out.border_style = border.toLowerCase();
+  return out;
+}
+
+/** Petit texte sous le bouton de paiement (tutoiement, sans promesse de délai). */
+export const CHECKOUT_SUBMIT_TEXT =
+  "Ton coffret est fait main et voyage en Point Relais Mondial Relay. Un reçu t'est envoyé par e-mail dès le paiement validé.";

@@ -1,5 +1,10 @@
 import type { ArtDb } from "./artisan-persist";
-import { directConfig, preorderItems } from "./artisan-stripe-direct";
+import {
+  CHECKOUT_SUBMIT_TEXT,
+  checkoutBranding,
+  directConfig,
+  preorderItems,
+} from "./artisan-stripe-direct";
 
 /**
  * Paiement par carte des commandes et précommandes : l'argent arrive directement sur le compte Stripe de
@@ -48,6 +53,16 @@ export async function stripeReady(db: ArtDb, companyId: string): Promise<boolean
 const targetArgs = (t: PayTarget) =>
   t.mode === "direct" ? { apiKey: t.apiKey } : { account: t.account };
 
+/** Apparence de la page de paiement : seulement en compte direct (réglée dans Netlify par l'atelier). */
+async function lookArgs(db: ArtDb, companyId: string, t: PayTarget) {
+  if (t.mode !== "direct") return {};
+  const s = await settingsOf(db, companyId);
+  return {
+    branding: checkoutBranding(process.env, s.trade_name) as Record<string, string>,
+    submitText: CHECKOUT_SUBMIT_TEXT,
+  };
+}
+
 /** Lien de paiement Stripe pour une commande non payée. */
 export async function orderCheckout(
   db: ArtDb,
@@ -78,6 +93,7 @@ export async function orderCheckout(
   const { createArtisanCheckout } = await import("./stripe.server");
   const session = await createArtisanCheckout({
     ...targetArgs(target),
+    ...(await lookArgs(db, companyId, target)),
     email: String((c as { email?: string } | null)?.email ?? ""),
     // Un seul montant : le total de la commande (remise et port compris), pour payer exactement ce qui est facturé.
     items: [
@@ -159,6 +175,7 @@ export async function reservationCheckout(
   const { createArtisanCheckout } = await import("./stripe.server");
   const session = await createArtisanCheckout({
     ...targetArgs(target),
+    ...(await lookArgs(db, companyId, target)),
     email: String(r.email ?? ""),
     items,
     metadata: {

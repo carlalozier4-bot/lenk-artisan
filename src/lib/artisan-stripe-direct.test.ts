@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  checkoutBranding,
   directConfig,
   directMissing,
   directRequested,
@@ -140,5 +141,28 @@ describe("webhook du compte direct", () => {
       env,
     );
     expect(await misc.text()).toBe("ignoré");
+  });
+});
+
+describe("apparence de la page de paiement", () => {
+  it("lit fond, bouton, police et bords, avec le nom de l'atelier", () => {
+    expect(
+      checkoutBranding(
+        { STRIPE_DIRECT_BRANDING: "#140B0C,#D4AF6A,raleway,pill" },
+        "Petit théâtre de cire ",
+      ),
+    ).toEqual({
+      display_name: "Petit théâtre de cire",
+      background_color: "#140B0C",
+      button_color: "#D4AF6A",
+      font_family: "raleway",
+      border_style: "pill",
+    });
+  });
+  it("ignore les valeurs invalides au lieu de casser le paiement", () => {
+    expect(checkoutBranding({ STRIPE_DIRECT_BRANDING: "noir,#zzz,comic_sans,etoile" }, "")).toEqual(
+      {},
+    );
+    expect(checkoutBranding({}, "Atelier")).toEqual({ display_name: "Atelier" });
   });
 });

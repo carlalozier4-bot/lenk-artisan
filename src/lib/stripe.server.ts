@@ -140,7 +140,14 @@ export async function createCheckoutSession(input: {
   profile?: Profile;
 }) {
   const profile = input.profile ?? "societe";
-  const sfx = profile === "solo" ? "_solo" : profile === "societe_s" ? "_s" : profile === "societe_l" ? "_l" : "";
+  const sfx =
+    profile === "solo"
+      ? "_solo"
+      : profile === "societe_s"
+        ? "_s"
+        : profile === "societe_l"
+          ? "_l"
+          : "";
   const def = plansFor(profile)[input.plan];
   const split = input.pay === "x3" && canSplit(def);
   const setup = !!input.setup && !!def.setupAddon;
@@ -536,7 +543,11 @@ async function lockedPortalConfiguration(): Promise<string> {
   return created.id;
 }
 
-export async function createPortalSession(input: { customerId: string; origin: string; underCommitment?: boolean }) {
+export async function createPortalSession(input: {
+  customerId: string;
+  origin: string;
+  underCommitment?: boolean;
+}) {
   // Sous engagement : jamais de repli sur le portail par défaut (il permettrait de résilier).
   const configuration = input.underCommitment ? await lockedPortalConfiguration() : undefined;
   return stripe<{ url: string }>("POST", "/v1/billing_portal/sessions", {
@@ -997,8 +1008,13 @@ export async function billOwnerProfiles(input: {
 }
 
 /** État d'une facture envoyée par LENK OS (suivi des impayés des agences). */
-export async function getInvoiceStatus(invoiceId: string): Promise<{ status: string; dueDate: number | null }> {
-  const i = await stripe<{ status?: string; due_date?: number | null }>("GET", `/v1/invoices/${invoiceId}`);
+export async function getInvoiceStatus(
+  invoiceId: string,
+): Promise<{ status: string; dueDate: number | null }> {
+  const i = await stripe<{ status?: string; due_date?: number | null }>(
+    "GET",
+    `/v1/invoices/${invoiceId}`,
+  );
   return { status: i.status ?? "inconnu", dueDate: i.due_date ?? null };
 }
 
@@ -1026,6 +1042,9 @@ export async function createArtisanCheckout(input: {
   metadata: Record<string, string>;
   successUrl: string;
   cancelUrl: string;
+  /** Apparence (couleurs, police, nom affiché) et texte sous le bouton : facultatifs. */
+  branding?: Record<string, string>;
+  submitText?: string;
 }) {
   if (!input.account && !input.apiKey) throw new StripeError("Aucun compte Stripe pour encaisser.");
   return stripe<{ id: string; url: string }>(
@@ -1034,12 +1053,18 @@ export async function createArtisanCheckout(input: {
     {
       mode: "payment",
       customer_email: input.email || undefined,
+      locale: "fr",
       line_items: input.items.map((i) => ({
         quantity: i.quantity,
         price_data: { currency: "eur", unit_amount: i.amountCents, product_data: { name: i.name } },
       })),
       metadata: input.metadata,
-      payment_intent_data: { metadata: input.metadata },
+      // receipt_email : Stripe envoie le reçu à la cliente (en mode réel).
+      payment_intent_data: { metadata: input.metadata, receipt_email: input.email || undefined },
+      ...(input.branding && Object.keys(input.branding).length
+        ? { branding_settings: input.branding }
+        : {}),
+      ...(input.submitText ? { custom_text: { submit: { message: input.submitText } } } : {}),
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,
     },
@@ -1060,7 +1085,12 @@ export async function getDirectAccountStatus(
   const livemode = /^(rk|sk)_live_/.test(apiKey);
   try {
     const a = await stripe<{ id?: string; charges_enabled?: boolean }>(
-      "GET", "/v1/account", undefined, undefined, undefined, apiKey,
+      "GET",
+      "/v1/account",
+      undefined,
+      undefined,
+      undefined,
+      apiKey,
     );
     return { accountId: a.id ?? null, chargesEnabled: Boolean(a.charges_enabled), livemode };
   } catch {
