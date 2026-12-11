@@ -262,56 +262,83 @@ export async function markStripePaid(db: ArtDb, meta: Record<string, string>): P
       customerId = (created.data as { id: string }).id;
     }
     const channel = res.source === "Formulaire" ? "Formulaire" : "Site";
-    const paid = {
-      payment_status: "Payé",
-      paid_on: today,
-      payment_method: "Carte bancaire (Stripe)",
-    };
-    const order = await db.from("art_orders").insert({
-      company_id: companyId,
-      customer_id: customerId,
-      product_id: res.product_id,
-      quantity: res.quantity ?? 1,
-      accessories: res.accessories ?? "",
-      channel,
-      reservation_id: res.id,
-      // Port payé avec la précommande : porté une seule fois, sur la commande du coffret.
-      shipping_billed: Math.max(0, Number(meta["shipping_cents"] ?? 0)) / 100,
-      ...paid,
-      notes: [
-        res.gift_for ? `Pour : ${String(res.gift_for)}` : "",
-        res.message ? String(res.message) : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    });
-    if (order.error) throw new Error(order.error.message);
-    // Chaque accessoire payé avec le coffret devient sa propre commande payée : montant facturé = montant encaissé.
     const { data: main } = await db
       .from("art_products")
       .select("name")
       .eq("id", res.product_id)
       .maybeSingle();
+    const mainName = String((main as { name?: string } | null)?.name ?? "");
+    // Accessoires payés avec le coffret : réservés dans la même transaction (même horodatage) que la précommande.
     const { data: accs } = await db
       .from("art_reservations")
-      .select("id,product_id")
+      .select("id,product_id,quantity")
       .eq("company_id", companyId)
       .eq("email", email)
       .eq("kind", "Précommande")
-      .in("status", ["Nouvelle", "Lien de paiement envoyé"])
-      .eq("note", `Accessoire ajouté à ${String((main as { name?: string } | null)?.name ?? "")}`)
+      .eq("created_at", res.created_at)
+      .eq("note", `Accessoire ajouté à ${mainName}`)
       .is("order_id", null);
-    for (const a of (accs ?? []) as { id: string; product_id: string }[]) {
-      await db.from("art_orders").insert({
+    const accRows = (accs ?? []) as { id: string; product_id: string; quantity: number | null }[];
+    const accProducts = accRows.length
+      ? ((
+          await db
+            .from("art_products")
+            .select("id,name,price_ttc")
+            .in(
+              "id",
+              accRows.map((a) => a.product_id),
+            )
+        ).data ?? [])
+      : [];
+    const byId = new Map(
+      (accProducts as { id: string; name: string; price_ttc: number | null }[]).map((p) => [
+        p.id,
+        p,
+      ]),
+    );
+    // 1 paiement = 1 commande = 1 facture : les accessoires deviennent des lignes de la commande du coffret.
+    const lines = accRows.map((a) => ({
+      product_id: a.product_id,
+      label: String(byId.get(a.product_id)?.name ?? "Accessoire"),
+      quantity: Number(a.quantity ?? 1),
+      unit_price: Number(byId.get(a.product_id)?.price_ttc ?? 0),
+    }));
+    const order = await db
+      .from("art_orders")
+      .insert({
         company_id: companyId,
         customer_id: customerId,
-        product_id: a.product_id,
-        quantity: 1,
+        product_id: res.product_id,
+        quantity: res.quantity ?? 1,
+        accessories: res.accessories ?? "",
+        lines,
         channel,
-        reservation_id: a.id,
-        ...paid,
-        notes: `Accessoire de la précommande ${String((main as { name?: string } | null)?.name ?? "")}`,
-      });
-    }
+        reservation_id: res.id,
+        // Port payé avec la précommande : une seule fois par commande.
+        shipping_billed: Math.max(0, Number(meta["shipping_cents"] ?? 0)) / 100,
+        payment_status: "Payé",
+        paid_on: today,
+        payment_method: "Carte bancaire (Stripe)",
+        notes: [
+          res.gift_for ? `Pour : ${String(res.gift_for)}` : "",
+          res.message ? String(res.message) : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      })
+      .select("id")
+      .single();
+    if (order.error) throw new Error(order.error.message);
+    const orderId = (order.data as { id: string }).id;
+    // Les réservations des accessoires suivent la commande (elles ne bloquent plus de stock en double).
+    if (accRows.length)
+      await db
+        .from("art_reservations")
+        .update({ order_id: orderId, status: "Payée" })
+        .eq("company_id", companyId)
+        .in(
+          "id",
+          accRows.map((a) => a.id),
+        );
   }
 }

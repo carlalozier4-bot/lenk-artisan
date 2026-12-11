@@ -195,8 +195,10 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       {
         key: "product",
         label: "Produit",
-        render: (r) =>
-          `${prodName(ctx, r.product_id)}${num(r.quantity) > 1 ? ` ×${num(r.quantity)}` : ""}`,
+        render: (r) => {
+          const extra = Array.isArray(r.lines) ? r.lines.length : 0;
+          return `${prodName(ctx, r.product_id)}${num(r.quantity) > 1 ? ` ×${num(r.quantity)}` : ""}${extra ? ` + ${extra} article${extra > 1 ? "s" : ""}` : ""}`;
+        },
       },
       { key: "total", label: "Total TTC", align: "right", render: (r) => money(r.total_ttc) },
       { key: "pay", label: "Paiement", render: (r) => badge(r.payment_status) },
@@ -647,13 +649,27 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       "Demandes de rétractation reçues en ligne (bouton « Me rétracter » de votre site). La cliente reçoit un accusé de réception tout de suite. Au retour du colis : notez l'état du produit (photos à l'appui) et la retenue éventuelle, puis « Préparer l'avoir ». Remboursement sous 14 jours.",
     defaults: { status: "Reçue" },
     kpis: ({ rows }) => [
-      { label: "À traiter", value: String(rows.filter((r) => r.status === "Reçue" || r.status === "Produit retourné").length), tone: "warning" },
+      {
+        label: "À traiter",
+        value: String(
+          rows.filter((r) => r.status === "Reçue" || r.status === "Produit retourné").length,
+        ),
+        tone: "warning",
+      },
       { label: "Remboursées", value: String(rows.filter((r) => r.status === "Remboursée").length) },
     ],
     cols: () => [
       { key: "ref", label: "Réf.", render: (r) => txt(r.ref) },
-      { key: "date", label: "Reçue le", render: (r) => aday(String(r.created_at ?? "").slice(0, 10)) },
-      { key: "who", label: "Cliente", render: (r) => txt([r.first_name, r.last_name].filter(Boolean).join(" ") || r.email) },
+      {
+        key: "date",
+        label: "Reçue le",
+        render: (r) => aday(String(r.created_at ?? "").slice(0, 10)),
+      },
+      {
+        key: "who",
+        label: "Cliente",
+        render: (r) => txt([r.first_name, r.last_name].filter(Boolean).join(" ") || r.email),
+      },
       { key: "order", label: "Commande", render: (r) => txt(r.order_ref) },
       { key: "items", label: "Produits", render: (r) => txt(r.items) },
       {
@@ -667,8 +683,17 @@ export const ART_MODULES: Record<string, ModuleDef> = {
         },
       },
       { key: "state", label: "État au retour", render: (r) => txt(r.return_state) },
-      { key: "ded", label: "Retenue", align: "right", render: (r) => (num(r.deduction) > 0 ? money(r.deduction) : "—") },
-      { key: "ack", label: "Accusé envoyé", render: (r) => (r.ack_sent_at ? "oui" : <Status tone="warning">non</Status>) },
+      {
+        key: "ded",
+        label: "Retenue",
+        align: "right",
+        render: (r) => (num(r.deduction) > 0 ? money(r.deduction) : "—"),
+      },
+      {
+        key: "ack",
+        label: "Accusé envoyé",
+        render: (r) => (r.ack_sent_at ? "oui" : <Status tone="warning">non</Status>),
+      },
       { key: "status", label: "Statut", render: (r) => badge(r.status) },
     ],
   },
@@ -686,7 +711,11 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       { label: "Fondants", value: String(rows.filter((r) => r.kind === "Fondant").length) },
       {
         label: "Moule à préciser",
-        value: String(rows.filter((r) => !r.mold || /préciser/.test(String(r.mold)) || (!r.mold_volume_ml && !r.weight_g)).length),
+        value: String(
+          rows.filter(
+            (r) => !r.mold || /préciser/.test(String(r.mold)) || (!r.mold_volume_ml && !r.weight_g),
+          ).length,
+        ),
         tone: "warning",
       },
     ],
@@ -695,16 +724,40 @@ export const ART_MODULES: Record<string, ModuleDef> = {
       { key: "name", label: "Nom", render: (r) => txt(r.name) },
       { key: "box", label: "Coffret", render: (r) => prodName(ctx, r.product_id) },
       { key: "scent", label: "Odeur", render: (r) => txt(r.scent) },
-      { key: "rate", label: "Parfum", align: "right", render: (r) => (r.scent_rate ? `${num(r.scent_rate)} %` : "—") },
+      {
+        key: "rate",
+        label: "Parfum",
+        align: "right",
+        render: (r) => (r.scent_rate ? `${num(r.scent_rate)} %` : "—"),
+      },
       {
         key: "mold",
         label: "Moule",
         render: (r) =>
-          !r.mold || /préciser/.test(String(r.mold)) ? <Status tone="warning">à préciser</Status> : txt(r.mold),
+          !r.mold || /préciser/.test(String(r.mold)) ? (
+            <Status tone="warning">à préciser</Status>
+          ) : (
+            txt(r.mold)
+          ),
       },
-      { key: "w", label: "Poids", align: "right", render: (r) => (r.weight_g ? `${num(r.weight_g)} g` : "—") },
-      { key: "vol", label: "Volume", align: "right", render: (r) => (r.mold_volume_ml ? `${num(r.mold_volume_ml)} ml` : "—") },
-      { key: "per", label: "Par coffret", align: "right", render: (r) => String(num(r.per_box) || 1) },
+      {
+        key: "w",
+        label: "Poids",
+        align: "right",
+        render: (r) => (r.weight_g ? `${num(r.weight_g)} g` : "—"),
+      },
+      {
+        key: "vol",
+        label: "Volume",
+        align: "right",
+        render: (r) => (r.mold_volume_ml ? `${num(r.mold_volume_ml)} ml` : "—"),
+      },
+      {
+        key: "per",
+        label: "Par coffret",
+        align: "right",
+        render: (r) => String(num(r.per_box) || 1),
+      },
     ],
   },
   "/fiches-securite": {
@@ -1307,6 +1360,7 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [labelView, setLabelView] = useState<ArtRow | null>(null);
+  const [orderView, setOrderView] = useState<ArtRow | null>(null);
   const settingsQ = useQuery({
     queryKey: ["art-settings", company.id],
     queryFn: () => readSettings({ data: { companyId: company.id } }),
@@ -1448,7 +1502,10 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
       set("email", c.email);
       const n = /(\d+)\s*(pi[eè]ces?|bougies?|fondants?|coffrets?|invit)/i.exec(t);
       if (n) set("pieces", n[1]);
-      const occ = /(mariage|bapt[eê]me|anniversaire|naissance|entreprise|no[eë]l|f[eê]te des m[eè]res|saint[- ]valentin)/i.exec(t);
+      const occ =
+        /(mariage|bapt[eê]me|anniversaire|naissance|entreprise|no[eë]l|f[eê]te des m[eè]res|saint[- ]valentin)/i.exec(
+          t,
+        );
       if (occ) set("occasion", occ[1]);
       set("idea", t);
     }
@@ -1458,12 +1515,17 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
     key: "_a",
     label: "",
     render: (r) => (
-      <div className="flex items-center gap-1">
+      // Les boutons d'action n'ouvrent pas le récapitulatif de la ligne.
+      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
         {def.table === "art_withdrawals" && (
           <Button
             size="sm"
             variant="ghost"
-            title={r.credit_document_id ? "Ouvrir l'avoir" : "Préparer l'avoir de remboursement (total − retenue)"}
+            title={
+              r.credit_document_id
+                ? "Ouvrir l'avoir"
+                : "Préparer l'avoir de remboursement (total − retenue)"
+            }
             aria-label="Préparer l'avoir de remboursement"
             disabled={working !== ""}
             onClick={() =>
@@ -1548,24 +1610,25 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
             <CreditCard />
           </Button>
         )}
-        {def.table === "art_quote_requests" && !["Refusée", "Annulée"].includes(String(r.status)) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Créer le devis"
-            aria-label="Créer le devis"
-            disabled={working !== ""}
-            onClick={() =>
-              void run(`quote-${r.id}`, async () => {
-                const d = await quoteFrom({ data: { companyId: company.id, requestId: r.id } });
-                void navigate({ to: "/devis-factures", search: { doc: d.id } as never });
-                return `Devis ${txt(d.ref)} prêt : complétez les prix puis envoyez-le.`;
-              })
-            }
-          >
-            <FilePlus2 />
-          </Button>
-        )}
+        {def.table === "art_quote_requests" &&
+          !["Refusée", "Annulée"].includes(String(r.status)) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Créer le devis"
+              aria-label="Créer le devis"
+              disabled={working !== ""}
+              onClick={() =>
+                void run(`quote-${r.id}`, async () => {
+                  const d = await quoteFrom({ data: { companyId: company.id, requestId: r.id } });
+                  void navigate({ to: "/devis-factures", search: { doc: d.id } as never });
+                  return `Devis ${txt(d.ref)} prêt : complétez les prix puis envoyez-le.`;
+                })
+              }
+            >
+              <FilePlus2 />
+            </Button>
+          )}
         {def.table === "art_labels" && (
           <Button
             size="sm"
@@ -1647,7 +1710,9 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
         description={def.description}
         actions={
           <div className="flex flex-wrap gap-2">
-            {def.table === "art_expenses" && <ArtExpenseScan company={company} materials={ctx.refs.art_materials ?? []} />}
+            {def.table === "art_expenses" && (
+              <ArtExpenseScan company={company} materials={ctx.refs.art_materials ?? []} />
+            )}
             {def.table === "art_labels" && (
               <Button
                 variant="outline"
@@ -1729,7 +1794,11 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
             Aucune ligne pour l'instant. Cliquez sur « {def.addLabel} ».
           </p>
         ) : (
-          <DataTable rows={rows} cols={[...def.cols(ctx), actionCol]} />
+          <DataTable
+            rows={rows}
+            cols={[...def.cols(ctx), actionCol]}
+            {...(def.table === "art_orders" ? { onRowClick: (r: ArtRow) => setOrderView(r) } : {})}
+          />
         )}
       </Panel>
       <Dialog open={labelView !== null} onOpenChange={(o) => !o && setLabelView(null)}>
@@ -1737,8 +1806,8 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
           <DialogHeader>
             <DialogTitle>Étiquette : {txt(labelView?.piece)}</DialogTitle>
             <DialogDescription>
-              Texte à coller sur l'emballage, avec les pictogrammes indiqués. Relisez-le une fois avec la
-              fiche de sécurité du fournisseur.
+              Texte à coller sur l'emballage, avec les pictogrammes indiqués. Relisez-le une fois
+              avec la fiche de sécurité du fournisseur.
             </DialogDescription>
           </DialogHeader>
           {labelView &&
@@ -1755,7 +1824,8 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
                     const img = byId(ctx, "art_sds", labelView.sds_id)?.label_image_url;
                     return typeof img === "string" && img.startsWith("https://") ? (
                       <p className="text-sm">
-                        Votre étiquette avec pictogrammes, dans Google Drive : {extLink(img, "ouvrir l'image")}
+                        Votre étiquette avec pictogrammes, dans Google Drive :{" "}
+                        {extLink(img, "ouvrir l'image")}
                       </p>
                     ) : null;
                   })()}
@@ -1779,6 +1849,30 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
             })()}
         </DialogContent>
       </Dialog>
+      <Dialog open={orderView !== null} onOpenChange={(o) => !o && setOrderView(null)}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          {orderView && (
+            <OrderRecap
+              order={orderView}
+              ctx={ctx}
+              working={working}
+              onPdf={() => void invoicePdf(orderView)}
+              onMail={() =>
+                void run(`mail-${orderView.id}`, async () => {
+                  const x = await mailInvoice({
+                    data: { companyId: company.id, orderId: orderView.id },
+                  });
+                  return `Facture ${x.invoice} envoyée à ${x.email}.`;
+                })
+              }
+              onEdit={() => {
+                setEditing(orderView);
+                setOrderView(null);
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={editing !== undefined} onOpenChange={(o) => !o && setEditing(undefined)}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
@@ -1793,7 +1887,9 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
             </DialogDescription>
           </DialogHeader>
           <form data-art-form onSubmit={submit} className="space-y-4">
-            {(def.table === "art_customers" || def.table === "art_orders" || def.table === "art_quote_requests") && (
+            {(def.table === "art_customers" ||
+              def.table === "art_orders" ||
+              def.table === "art_quote_requests") && (
               <DictateButton
                 hint={
                   def.table === "art_customers"
@@ -1826,6 +1922,139 @@ export function ArtisanModule({ company, path }: { company: Company; path: strin
           </form>
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+/** Récapitulatif d'une commande : tout ce qui a été payé, la cliente, l'envoi et la facture. */
+function OrderRecap({
+  order: o,
+  ctx,
+  working,
+  onPdf,
+  onMail,
+  onEdit,
+}: {
+  order: ArtRow;
+  ctx: Ctx;
+  working: string;
+  onPdf: () => void;
+  onMail: () => void;
+  onEdit: () => void;
+}) {
+  const c = byId(ctx, "art_customers", o.customer_id);
+  const p = byId(ctx, "art_products", o.product_id);
+  const extra = Array.isArray(o.lines) ? (o.lines as Record<string, unknown>[]) : [];
+  const rows = [
+    { label: p ? productLabel(p) : "Article", qty: num(o.quantity) || 1, unit: num(o.unit_price) },
+    ...extra.map((l) => ({
+      label: txt(l["label"]),
+      qty: num(l["quantity"]) || 1,
+      unit: num(l["unit_price"]),
+    })),
+  ];
+  const line = (k: string, v: ReactNode) => (
+    <div className="flex justify-between gap-4 py-0.5">
+      <span className="text-muted-foreground">{k}</span>
+      <span className="text-right">{v}</span>
+    </div>
+  );
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          Commande {txt(o.ref)} · {money(o.total_ttc)}
+        </DialogTitle>
+        <DialogDescription>
+          Passée le {aday(o.ordered_on)}
+          {o.channel ? ` · ${txt(o.channel)}` : ""}
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-5 text-sm">
+        <section>
+          <h3 className="mb-2 font-medium">Articles</h3>
+          <table className="w-full">
+            <thead className="text-xs text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-1 text-left font-normal">Désignation</th>
+                <th className="py-1 text-right font-normal">Qté</th>
+                <th className="py-1 text-right font-normal">Prix</th>
+                <th className="py-1 text-right font-normal">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className="border-b last:border-0">
+                  <td className="py-1.5">{r.label}</td>
+                  <td className="py-1.5 text-right">{r.qty}</td>
+                  <td className="py-1.5 text-right">{eur(r.unit)}</td>
+                  <td className="py-1.5 text-right">{eur(r.unit * r.qty)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="ml-auto mt-2 w-64">
+            {num(o.discount) > 0 && line("Remise", `− ${eur(num(o.discount))}`)}
+            {num(o.shipping_billed) > 0 && line("Envoi Mondial Relay", eur(num(o.shipping_billed)))}
+            <div className="mt-1 flex justify-between border-t pt-1 font-semibold">
+              <span>Total TTC</span>
+              <span>{money(o.total_ttc)}</span>
+            </div>
+          </div>
+        </section>
+        <section className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <h3 className="mb-1 font-medium">Cliente</h3>
+            {c ? (
+              <div className="space-y-0.5">
+                <div>{customerLabel(c)}</div>
+                {c.email ? <div className="text-muted-foreground">{txt(c.email)}</div> : null}
+                {c.phone ? <div className="text-muted-foreground">{txt(c.phone)}</div> : null}
+                {c.address ? <div>{txt(c.address)}</div> : null}
+                {c.city ? <div>{txt(c.city)}</div> : null}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">—</p>
+            )}
+          </div>
+          <div>
+            <h3 className="mb-1 font-medium">Paiement et envoi</h3>
+            {line("Paiement", badge(o.payment_status))}
+            {o.paid_on ? line("Payé le", aday(o.paid_on)) : null}
+            {o.payment_method ? line("Moyen", txt(o.payment_method)) : null}
+            {line("Statut", badge(o.status))}
+            {o.shipped_on ? line("Expédiée le", aday(o.shipped_on)) : null}
+            {o.tracking ? line("Suivi", txt(o.tracking)) : null}
+            {line(
+              "Facture",
+              o.invoice_number
+                ? `${txt(o.invoice_number)}${o.invoice_sent_on ? ` · envoyée le ${aday(o.invoice_sent_on)}` : " · pas encore envoyée"}`
+                : "après paiement",
+            )}
+          </div>
+        </section>
+        {o.notes ? (
+          <section>
+            <h3 className="mb-1 font-medium">Mot de la cliente</h3>
+            <p className="whitespace-pre-wrap text-muted-foreground">{txt(o.notes)}</p>
+          </section>
+        ) : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {o.invoice_number ? (
+            <>
+              <Button variant="outline" onClick={onPdf} disabled={working !== ""}>
+                <FileDown /> Facture PDF
+              </Button>
+              <Button variant="outline" onClick={onMail} disabled={working !== ""}>
+                <Mail /> {o.invoice_sent_on ? "Renvoyer la facture" : "Envoyer la facture"}
+              </Button>
+            </>
+          ) : null}
+          <Button onClick={onEdit}>
+            <Pencil /> Modifier
+          </Button>
+        </div>
+      </div>
     </>
   );
 }

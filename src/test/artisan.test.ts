@@ -14,7 +14,7 @@ import {
   type ProductOverview,
 } from "@/lib/artisan";
 import { cleanArt, friendlyArtError } from "@/lib/artisan-persist";
-import { buildArtInvoicePdf } from "@/lib/artisan-pdf";
+import { buildArtInvoicePdf, orderLines } from "@/lib/artisan-pdf";
 
 const row = (x: Record<string, unknown>) => ({ id: "x", ...x }) as ArtRow;
 
@@ -241,6 +241,51 @@ describe("facture PDF", () => {
   });
 });
 
+describe("commande à plusieurs lignes", () => {
+  it("lit les lignes en plus (accessoires) et ignore les valeurs abîmées", () => {
+    expect(
+      orderLines(
+        row({
+          lines: [
+            { product_id: "p1", label: "Brûle-parfum", quantity: 1, unit_price: 14 },
+            { label: "Éteignoir", quantity: "2", unit_price: "9" },
+            null,
+            { label: "Bizarre", quantity: -3, unit_price: "abc" },
+          ],
+        }),
+      ),
+    ).toEqual([
+      { product_id: "p1", label: "Brûle-parfum", quantity: 1, unit_price: 14 },
+      { product_id: null, label: "Éteignoir", quantity: 2, unit_price: 9 },
+      { product_id: null, label: "Bizarre", quantity: 0, unit_price: 0 },
+    ]);
+    expect(orderLines(row({}))).toEqual([]);
+  });
+  it("la facture d'une commande avec accessoires se construit", async () => {
+    const bytes = await buildArtInvoicePdf({
+      company: { name: "Petit théâtre de cire" },
+      order: row({
+        ref: "CMD-2026-001",
+        invoice_number: "FAC-2026-001",
+        paid_on: "2026-12-11",
+        quantity: 1,
+        unit_price: 39,
+        discount: 0,
+        shipping_billed: 5.99,
+        lines: [
+          { label: "Brûle-parfum", quantity: 1, unit_price: 14 },
+          { label: "Éteignoir", quantity: 1, unit_price: 9 },
+          { label: "Coupelle", quantity: 1, unit_price: 7 },
+          { label: "Duo de fondants", quantity: 1, unit_price: 7 },
+        ],
+        total_ttc: 81.99,
+      }),
+      product: row({ name: "Hammam blanc" }),
+    });
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+  });
+});
+
 describe("ajouts du classeur", () => {
   it("calculateur fondants : parfum = poids visé × taux, cire = le reste", async () => {
     const { pourByWeight } = await import("@/lib/artisan");
@@ -251,16 +296,37 @@ describe("ajouts du classeur", () => {
   });
   it("étiquette CLP : pictogramme, Contient, UFI et consignes selon la fiche", async () => {
     const { labelText, sdsNeedsUfi, DEFAULT_ART_SETTINGS } = await import("@/lib/artisan");
-    const st = { ...DEFAULT_ART_SETTINGS, trade_name: "Petit théâtre de cire", maker_name: "Carla LOZIER" };
-    const health = row({ code: "YUZU-10", pictograms: "GHS07", signal_word: "Attention", contains: "LINALOL", hazard_statements: "H317 - Peut provoquer une allergie cutanée.", euh208: "Aucune" });
-    const env = row({ code: "ROSE-DAMOUR-10", pictograms: "Aucun", signal_word: "Aucune", hazard_statements: "H412 - Nocif…", euh208: "EUH208 - Contient LINALOL." });
+    const st = {
+      ...DEFAULT_ART_SETTINGS,
+      trade_name: "Petit théâtre de cire",
+      maker_name: "Carla LOZIER",
+    };
+    const health = row({
+      code: "YUZU-10",
+      pictograms: "GHS07",
+      signal_word: "Attention",
+      contains: "LINALOL",
+      hazard_statements: "H317 - Peut provoquer une allergie cutanée.",
+      euh208: "Aucune",
+    });
+    const env = row({
+      code: "ROSE-DAMOUR-10",
+      pictograms: "Aucun",
+      signal_word: "Aucune",
+      hazard_statements: "H412 - Nocif…",
+      euh208: "EUH208 - Contient LINALOL.",
+    });
     const t1 = labelText(row({ piece: "Bougie Zeste", piece_kind: "Bougie" }), health, st);
     expect(t1).toMatch(/Pictogramme\(s\) : GHS07/);
     expect(t1).toMatch(/Contient : LINALOL/);
     expect(t1).toMatch(/UFI : \(code à obtenir\)/);
     expect(t1).toMatch(/Éteindre avec un éteignoir/);
     expect(t1).toMatch(/Petit théâtre de cire · Carla LOZIER · \(adresse\)/);
-    const t2 = labelText(row({ piece: "Fondant", piece_kind: "Fondant", lot: "LOT-2027-001" }), env, st);
+    const t2 = labelText(
+      row({ piece: "Fondant", piece_kind: "Fondant", lot: "LOT-2027-001" }),
+      env,
+      st,
+    );
     expect(t2).not.toMatch(/Pictogramme|UFI|Aucun/);
     expect(t2).toMatch(/EUH208/);
     expect(t2).toMatch(/brûle-parfum/);

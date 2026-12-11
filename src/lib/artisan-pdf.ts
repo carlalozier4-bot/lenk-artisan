@@ -32,6 +32,27 @@ export type InvoiceCompany = {
   owner_name?: string | null;
 };
 
+export type OrderLine = {
+  product_id: string | null;
+  label: string;
+  quantity: number;
+  unit_price: number;
+};
+
+/** Lignes en plus d'une commande (colonne `lines`), nettoyées. */
+export function orderLines(order: ArtRow): OrderLine[] {
+  const raw = (order as { lines?: unknown }).lines;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((l): l is Record<string, unknown> => !!l && typeof l === "object")
+    .map((l) => ({
+      product_id: typeof l["product_id"] === "string" ? l["product_id"] : null,
+      label: String(l["label"] ?? "Article"),
+      quantity: Math.max(0, Number(l["quantity"] ?? 1) || 0),
+      unit_price: Math.max(0, Number(l["unit_price"] ?? 0) || 0),
+    }));
+}
+
 export async function buildArtInvoicePdf(input: {
   company: InvoiceCompany;
   settings?: ArtSettings | undefined;
@@ -124,7 +145,16 @@ export async function buildArtInvoicePdf(input: {
   right(String(qty), cols[1]! + 30, 10);
   right(eurPdf(unit), cols[2]! + 60, 10);
   right(eurPdf(unit * qty), W - M, 10);
-  if (order.accessories) {
+  // Lignes en plus (accessoires payés avec le coffret, panier) : une ligne chacune.
+  const extra = orderLines(order);
+  for (const l of extra) {
+    y -= 16;
+    text(l.label, cols[0]!, 10);
+    right(String(l.quantity), cols[1]! + 30, 10);
+    right(eurPdf(l.unit_price), cols[2]! + 60, 10);
+    right(eurPdf(l.unit_price * l.quantity), W - M, 10);
+  }
+  if (!extra.length && order.accessories) {
     y -= 12;
     text(`Accessoires : ${s(order.accessories)}`, cols[0]!, 8, font, MUTED);
   }
@@ -135,7 +165,7 @@ export async function buildArtInvoicePdf(input: {
     y -= strong ? 18 : 14;
   };
   if (n(order.discount)) line("Remise", -n(order.discount));
-  if (n(order.shipping_billed)) line("Frais de port", n(order.shipping_billed));
+  if (n(order.shipping_billed)) line("Envoi Mondial Relay", n(order.shipping_billed));
   page.drawLine({
     start: { x: cols[2]!, y: y + 10 },
     end: { x: W - M, y: y + 10 },
@@ -178,8 +208,13 @@ export async function buildArtDocumentPdf(input: {
   const { company, doc, customer } = input;
   const set = input.settings ?? DEFAULT_ART_SETTINGS;
   const isQuote = doc.kind === "Devis";
-  if (!isQuote && !doc.ref) throw new Error("Émettez d'abord la facture : elle reçoit alors son numéro.");
-  const lines = (Array.isArray(doc.lines) ? doc.lines : JSON.parse(String(doc.lines ?? "[]"))) as { label: string; qty: number; unit_price: number }[];
+  if (!isQuote && !doc.ref)
+    throw new Error("Émettez d'abord la facture : elle reçoit alors son numéro.");
+  const lines = (Array.isArray(doc.lines) ? doc.lines : JSON.parse(String(doc.lines ?? "[]"))) as {
+    label: string;
+    qty: number;
+    unit_price: number;
+  }[];
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica),
     bold = await pdf.embedFont(StandardFonts.HelveticaBold),
@@ -188,14 +223,18 @@ export async function buildArtDocumentPdf(input: {
   const safe = (t: unknown) => pdfSafe(s(t), ok);
   let page = pdf.addPage([W, H]);
   let y = H - M;
-  const text = (t: unknown, x: number, size = 9, f = font, color = INK) => page.drawText(safe(t), { x, y, size, font: f, color });
+  const text = (t: unknown, x: number, size = 9, f = font, color = INK) =>
+    page.drawText(safe(t), { x, y, size, font: f, color });
   const right = (t: unknown, xr: number, size = 9, f = font, color = INK) => {
     const v = safe(t);
     page.drawText(v, { x: xr - f.widthOfTextAtSize(v, size), y, size, font: f, color });
   };
   const para = (t: string, size = 8, color = MUTED, f = font) => {
     for (const l of wrapText(safe(t), CW, (x) => f.widthOfTextAtSize(x, size))) {
-      if (y < M + 30) { page = pdf.addPage([W, H]); y = H - M; }
+      if (y < M + 30) {
+        page = pdf.addPage([W, H]);
+        y = H - M;
+      }
       page.drawText(l, { x: M, y, size, font: f, color });
       y -= size + 3;
     }
@@ -207,11 +246,26 @@ export async function buildArtDocumentPdf(input: {
   if (set.tagline) text(set.tagline, M, 8, italic, MUTED);
   right(`N° ${s(doc.ref) || "brouillon"}`, W - M, 10, bold);
   y -= 12;
-  text([set.maker_name || company.owner_name, set.maker_address || company.address].filter(Boolean).join(" · "), M, 8, font, MUTED);
+  text(
+    [set.maker_name || company.owner_name, set.maker_address || company.address]
+      .filter(Boolean)
+      .join(" · "),
+    M,
+    8,
+    font,
+    MUTED,
+  );
   right(`Date : ${d(doc.issued_on)}`, W - M, 9);
   y -= 11;
-  text(company.siret ? `SIRET ${s(company.siret)}` : "SIRET en cours d'attribution", M, 8, font, MUTED);
-  if (isQuote && doc.valid_until) right(`Valable jusqu'au ${d(doc.valid_until)}`, W - M, 8, font, MUTED);
+  text(
+    company.siret ? `SIRET ${s(company.siret)}` : "SIRET en cours d'attribution",
+    M,
+    8,
+    font,
+    MUTED,
+  );
+  if (isQuote && doc.valid_until)
+    right(`Valable jusqu'au ${d(doc.valid_until)}`, W - M, 8, font, MUTED);
   y -= 11;
   text([company.email, company.phone].filter(Boolean).join(" · "), M, 8, font, MUTED);
   y -= 28;
@@ -219,14 +273,25 @@ export async function buildArtDocumentPdf(input: {
   y -= 2;
   text(isQuote ? "Pour" : "Facturé à", M + 10, 8, bold, MUTED);
   y -= 13;
-  text([customer?.first_name, customer?.last_name].filter(Boolean).join(" ") || "Cliente", M + 10, 10, bold);
+  text(
+    [customer?.first_name, customer?.last_name].filter(Boolean).join(" ") || "Cliente",
+    M + 10,
+    10,
+    bold,
+  );
   y -= 12;
   text(s(customer?.address), M + 10, 8);
   y -= 11;
   text(s(customer?.city), M + 10, 8);
   y -= 36;
-  const cQty = M + 330, cUnit = M + 410;
-  page.drawLine({ start: { x: M, y: y + 12 }, end: { x: W - M, y: y + 12 }, thickness: 0.8, color: LINE });
+  const cQty = M + 330,
+    cUnit = M + 410;
+  page.drawLine({
+    start: { x: M, y: y + 12 },
+    end: { x: W - M, y: y + 12 },
+    thickness: 0.8,
+    color: LINE,
+  });
   text("Désignation", M, 8, bold, MUTED);
   right("Qté", cQty, 8, bold, MUTED);
   right("Prix unitaire", cUnit, 8, bold, MUTED);
@@ -235,13 +300,19 @@ export async function buildArtDocumentPdf(input: {
   page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: LINE });
   y -= 16;
   for (const l of lines) {
-    if (y < M + 120) { page = pdf.addPage([W, H]); y = H - M; }
+    if (y < M + 120) {
+      page = pdf.addPage([W, H]);
+      y = H - M;
+    }
     const wrapped = wrapText(safe(l.label), 300, (x) => font.widthOfTextAtSize(x, 10));
     text(wrapped[0] ?? "", M, 10);
     right(String(n(l.qty)).replace(".", ","), cQty, 10);
     right(eurPdf(n(l.unit_price)), cUnit, 10);
     right(eurPdf(Math.round(n(l.qty) * n(l.unit_price) * 100) / 100), W - M, 10);
-    for (const extra of wrapped.slice(1)) { y -= 12; text(extra, M, 10); }
+    for (const extra of wrapped.slice(1)) {
+      y -= 12;
+      text(extra, M, 10);
+    }
     y -= 16;
   }
   y -= 6;
@@ -252,16 +323,57 @@ export async function buildArtDocumentPdf(input: {
   };
   if (n(doc.discount)) line("Remise", -n(doc.discount));
   if (n(doc.shipping)) line("Frais de port", n(doc.shipping));
-  page.drawLine({ start: { x: cQty - 60, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 0.8, color: LINE });
+  page.drawLine({
+    start: { x: cQty - 60, y: y + 10 },
+    end: { x: W - M, y: y + 10 },
+    thickness: 0.8,
+    color: LINE,
+  });
   line(isCredit ? "Total de l'avoir TTC" : "Total TTC", n(doc.total_ttc), true);
-  if (isQuote && n(doc.deposit_pct) > 0) line(`Acompte à la commande (${n(doc.deposit_pct)} %)`, Math.round(n(doc.total_ttc) * n(doc.deposit_pct)) / 100);
-  if (isCredit && doc.status === "Payée") { text(`Remboursé le ${d(doc.paid_on)}${doc.payment_method ? ` · ${s(doc.payment_method)}` : ""}`, cQty - 60, 8, font, MUTED); y -= 14; }
-  if (!isQuote && !isCredit && doc.status === "Payée") { text(`Payée le ${d(doc.paid_on)}${doc.payment_method ? ` · ${s(doc.payment_method)}` : ""}`, cQty - 60, 8, font, MUTED); y -= 14; }
+  if (isQuote && n(doc.deposit_pct) > 0)
+    line(
+      `Acompte à la commande (${n(doc.deposit_pct)} %)`,
+      Math.round(n(doc.total_ttc) * n(doc.deposit_pct)) / 100,
+    );
+  if (isCredit && doc.status === "Payée") {
+    text(
+      `Remboursé le ${d(doc.paid_on)}${doc.payment_method ? ` · ${s(doc.payment_method)}` : ""}`,
+      cQty - 60,
+      8,
+      font,
+      MUTED,
+    );
+    y -= 14;
+  }
+  if (!isQuote && !isCredit && doc.status === "Payée") {
+    text(
+      `Payée le ${d(doc.paid_on)}${doc.payment_method ? ` · ${s(doc.payment_method)}` : ""}`,
+      cQty - 60,
+      8,
+      font,
+      MUTED,
+    );
+    y -= 14;
+  }
   y -= 20;
-  if (isCredit) { para(`${s(doc.notes)}${doc.reason ? ` · Motif : ${s(doc.reason)}` : ""}`, 9, INK); y -= 4; }
+  if (isCredit) {
+    para(`${s(doc.notes)}${doc.reason ? ` · Motif : ${s(doc.reason)}` : ""}`, 9, INK);
+    y -= 4;
+  }
   para(set.vat_mention || "TVA non applicable, art. 293 B du CGI");
-  if (doc.terms) { y -= 4; para(s(doc.terms)); }
-  if (isQuote) { y -= 4; para("Pour accepter ce devis : retournez-le daté et signé avec la mention « Bon pour accord », ou répondez simplement à l'e-mail."); }
-  if (!isQuote && set.invoice_footer) { y -= 4; para(set.invoice_footer); }
+  if (doc.terms) {
+    y -= 4;
+    para(s(doc.terms));
+  }
+  if (isQuote) {
+    y -= 4;
+    para(
+      "Pour accepter ce devis : retournez-le daté et signé avec la mention « Bon pour accord », ou répondez simplement à l'e-mail.",
+    );
+  }
+  if (!isQuote && set.invoice_footer) {
+    y -= 4;
+    para(set.invoice_footer);
+  }
   return pdf.save();
 }
