@@ -45,6 +45,8 @@ export function ArtisanStripePanel({ company }: { company: Company }) {
     }
   }
   const ok = st.data?.chargesEnabled;
+  const d = st.data as
+    { direct?: boolean; missing?: string[]; livemode?: boolean; error?: string } | undefined;
   return (
     <Panel
       title="Paiement par carte (Stripe)"
@@ -57,6 +59,8 @@ export function ArtisanStripePanel({ company }: { company: Company }) {
             "vérification…"
           ) : ok ? (
             <Status tone="success">prêt à encaisser</Status>
+          ) : d?.direct ? (
+            <Status tone="warning">clé Stripe à vérifier</Status>
           ) : st.data?.connected ? (
             <Status tone="warning">compte à compléter</Status>
           ) : (
@@ -73,12 +77,22 @@ export function ArtisanStripePanel({ company }: { company: Company }) {
             copié, à lui envoyer.
           </li>
         </ul>
+        {d?.direct && (
+          <p className="text-muted-foreground">
+            Compte Stripe relié directement (clé saisie dans Netlify)
+            {ok ? (d.livemode ? " · mode réel" : " · mode test") : ""}.
+            {d.missing && d.missing.length > 0 && (
+              <> Variable(s) à compléter dans Netlify : {d.missing.join(", ")}.</>
+            )}
+            {d.error && <> Stripe refuse la clé : {d.error}</>}
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-destructive">
             {error}
           </p>
         )}
-        {!ok && (
+        {!ok && !d?.direct && (
           <Button onClick={() => void go()} disabled={busy}>
             <CreditCard />{" "}
             {st.data?.connected

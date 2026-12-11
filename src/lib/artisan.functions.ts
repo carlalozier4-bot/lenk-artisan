@@ -424,6 +424,10 @@ export const connectArtStripe = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => company.extend({ origin: z.string().url().max(200) }).parse(v))
   .handler(async ({ data, context }) => {
     const s = db(context);
+    const { directRequested } = await import("./artisan-stripe-direct");
+    // Compte direct : rien à ouvrir chez Stripe, l'artisane encaisse sur son compte existant.
+    if (directRequested(process.env, data.companyId))
+      throw new Error("Votre compte Stripe est relié directement (clé saisie dans Netlify) : rien à connecter ici.");
     const { data: st } = await s.from("art_settings").select("stripe_account_id,trade_name,notify_email").eq("company_id", data.companyId).maybeSingle();
     let account = (st as { stripe_account_id?: string | null } | null)?.stripe_account_id ?? null;
     const { createAgencyConnectAccount, createArtisanAccountLink } = await import("./stripe.server");
@@ -447,6 +451,25 @@ export const refreshArtStripe = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => company.parse(v))
   .handler(async ({ data, context }) => {
     const s = db(context);
+    const { directConfig, directMissing, directRequested } = await import("./artisan-stripe-direct");
+    if (directRequested(process.env, data.companyId)) {
+      const cfg = directConfig(process.env, data.companyId);
+      if (!cfg)
+        return { connected: false, chargesEnabled: false, direct: true, missing: directMissing(process.env, data.companyId) };
+      const { getDirectAccountStatus } = await import("./stripe.server");
+      let st: Awaited<ReturnType<typeof getDirectAccountStatus>>;
+      try {
+        st = await getDirectAccountStatus(cfg.key);
+      } catch (e) {
+        await s.from("art_settings").update({ stripe_charges_enabled: false }).eq("company_id", data.companyId);
+        return { connected: false, chargesEnabled: false, direct: true, missing: [], error: e instanceof Error ? e.message : "Clé Stripe refusée" };
+      }
+      await s
+        .from("art_settings")
+        .update({ stripe_charges_enabled: st.chargesEnabled, ...(st.accountId ? { stripe_account_id: st.accountId } : {}) })
+        .eq("company_id", data.companyId);
+      return { connected: true, chargesEnabled: st.chargesEnabled, direct: true, livemode: st.livemode, missing: [] };
+    }
     const { data: st } = await s.from("art_settings").select("stripe_account_id").eq("company_id", data.companyId).maybeSingle();
     const account = (st as { stripe_account_id?: string | null } | null)?.stripe_account_id;
     if (!account) return { connected: false, chargesEnabled: false };

@@ -53,8 +53,10 @@ async function stripe<T>(
   body?: unknown,
   idempotencyKey?: string,
   account?: string,
+  apiKey?: string,
 ): Promise<T> {
-  const key = process.env["STRIPE_SECRET_KEY"];
+  // apiKey : clé du compte Stripe de l'artisane (mode « compte direct »), sinon la clé de la plateforme.
+  const key = apiKey || process.env["STRIPE_SECRET_KEY"];
   if (!key) throw new StripeError("Le paiement n'est pas encore configuré (STRIPE_SECRET_KEY).");
   const response = await fetch(`${STRIPE_API}${path}`, {
     method,
@@ -1011,15 +1013,21 @@ export async function createArtisanAccountLink(input: { account: string; origin:
   });
 }
 
-/** Paiement par carte d'une commande ou d'une précommande, encaissé directement par l'artisane (charge directe). */
+/**
+ * Paiement par carte d'une commande ou d'une précommande, encaissé par l'artisane.
+ * - Connect : `account` = compte connecté, charge directe (en-tête Stripe-Account, clé de la plateforme).
+ * - Compte direct : `apiKey` = clé (restreinte de préférence) du compte de l'artisane, sans en-tête Stripe-Account.
+ */
 export async function createArtisanCheckout(input: {
-  account: string;
+  account?: string;
+  apiKey?: string;
   email: string;
   items: { name: string; amountCents: number; quantity: number }[];
   metadata: Record<string, string>;
   successUrl: string;
   cancelUrl: string;
 }) {
+  if (!input.account && !input.apiKey) throw new StripeError("Aucun compte Stripe pour encaisser.");
   return stripe<{ id: string; url: string }>(
     "POST",
     "/v1/checkout/sessions",
@@ -1036,6 +1044,27 @@ export async function createArtisanCheckout(input: {
       cancel_url: input.cancelUrl,
     },
     undefined,
-    input.account,
+    input.apiKey ? undefined : input.account,
+    input.apiKey,
   );
+}
+
+/**
+ * Compte direct : vérifie que la clé de l'artisane fonctionne et dit si le compte peut encaisser.
+ * Une clé restreinte n'a pas toujours le droit de lire /v1/account : on se rabat alors sur la lecture
+ * des sessions Checkout (droit indispensable de toute façon) et on considère le compte prêt.
+ */
+export async function getDirectAccountStatus(
+  apiKey: string,
+): Promise<{ accountId: string | null; chargesEnabled: boolean; livemode: boolean }> {
+  const livemode = /^(rk|sk)_live_/.test(apiKey);
+  try {
+    const a = await stripe<{ id?: string; charges_enabled?: boolean }>(
+      "GET", "/v1/account", undefined, undefined, undefined, apiKey,
+    );
+    return { accountId: a.id ?? null, chargesEnabled: Boolean(a.charges_enabled), livemode };
+  } catch {
+    await stripe("GET", "/v1/checkout/sessions?limit=1", undefined, undefined, undefined, apiKey);
+    return { accountId: null, chargesEnabled: true, livemode };
+  }
 }

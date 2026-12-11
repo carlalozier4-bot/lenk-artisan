@@ -1,8 +1,10 @@
 import type { ArtDb } from "./artisan-persist";
+import { directConfig, preorderItems } from "./artisan-stripe-direct";
 
 /**
- * Paiement par carte des commandes et précommandes (Stripe Connect Standard : l'argent arrive directement
- * sur le compte Stripe de l'artisane). Le webhook Connect marque la commande « Payé » : n° de facture,
+ * Paiement par carte des commandes et précommandes : l'argent arrive directement sur le compte Stripe de
+ * l'artisane, soit en « compte direct » (clé de son compte, webhook /api/stripe-direct-webhook), soit via
+ * Stripe Connect Standard (webhook Connect). Le webhook marque la commande « Payé » : n° de facture,
  * livre des recettes et URSSAF suivent tout seuls.
  */
 type Settings = {
@@ -26,10 +28,25 @@ async function settingsOf(db: ArtDb, companyId: string): Promise<Settings> {
   };
 }
 
-export async function stripeReady(db: ArtDb, companyId: string): Promise<string | null> {
+/** Où encaisser : compte direct de l'artisane (clé dans Netlify) ou compte connecté (Connect). */
+export type PayTarget = { mode: "direct"; apiKey: string } | { mode: "connect"; account: string };
+
+export async function payTarget(db: ArtDb, companyId: string): Promise<PayTarget | null> {
   const s = await settingsOf(db, companyId);
-  return s.stripe_account_id && s.stripe_charges_enabled ? s.stripe_account_id : null;
+  const direct = directConfig(process.env, companyId);
+  // Mode direct : la clé et le secret du webhook sont posés, et la vérification du compte a réussi.
+  if (direct) return s.stripe_charges_enabled ? { mode: "direct", apiKey: direct.key } : null;
+  return s.stripe_account_id && s.stripe_charges_enabled
+    ? { mode: "connect", account: s.stripe_account_id }
+    : null;
 }
+
+export async function stripeReady(db: ArtDb, companyId: string): Promise<boolean> {
+  return (await payTarget(db, companyId)) !== null;
+}
+
+const targetArgs = (t: PayTarget) =>
+  t.mode === "direct" ? { apiKey: t.apiKey } : { account: t.account };
 
 /** Lien de paiement Stripe pour une commande non payée. */
 export async function orderCheckout(
@@ -38,8 +55,8 @@ export async function orderCheckout(
   orderId: string,
   origin: string,
 ): Promise<string> {
-  const account = await stripeReady(db, companyId);
-  if (!account)
+  const target = await payTarget(db, companyId);
+  if (!target)
     throw new Error("Connectez d'abord votre compte Stripe dans Paramètres de l'atelier.");
   const { data: o } = await db
     .from("art_orders")
@@ -60,7 +77,7 @@ export async function orderCheckout(
   ]);
   const { createArtisanCheckout } = await import("./stripe.server");
   const session = await createArtisanCheckout({
-    account,
+    ...targetArgs(target),
     email: String((c as { email?: string } | null)?.email ?? ""),
     // Un seul montant : le total de la commande (remise et port compris), pour payer exactement ce qui est facturé.
     items: [
@@ -91,11 +108,11 @@ export async function reservationCheckout(
   slug: string,
   site?: string,
 ): Promise<string | null> {
-  const account = await stripeReady(db, companyId);
-  if (!account) return null;
+  const target = await payTarget(db, companyId);
+  if (!target) return null;
   const { data: st } = await db
     .from("art_settings")
-    .select("stripe_pay_after_preorder")
+    .select("stripe_pay_after_preorder,shipping_cost")
     .eq("company_id", companyId)
     .maybeSingle();
   if ((st as { stripe_pay_after_preorder?: boolean } | null)?.stripe_pay_after_preorder === false)
@@ -114,36 +131,48 @@ export async function reservationCheckout(
     .maybeSingle();
   const price = Number((p as { price_ttc?: number } | null)?.price_ttc ?? 0);
   if (!(price > 0)) return null;
-  const items = [
-    {
-      name: String((p as { name?: string }).name),
-      amountCents: cents(price),
-      quantity: Number(r.quantity ?? 1),
-    },
-  ];
   // Accessoires ajoutés : précommandes de 1 rattachées, créées juste avant par la base.
-  const acc = String(r.accessories ?? "")
+  const accNames = String(r.accessories ?? "")
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-  for (const name of acc) {
+  const accessories: { name: string; priceTtc: number }[] = [];
+  for (const name of accNames) {
     const { data: ap } = await db
       .from("art_products")
       .select("name,price_ttc")
       .eq("company_id", companyId)
       .eq("name", name)
       .maybeSingle();
-    const ac = Number((ap as { price_ttc?: number } | null)?.price_ttc ?? 0);
-    if (ac > 0) items.push({ name, amountCents: cents(ac), quantity: 1 });
+    accessories.push({
+      name,
+      priceTtc: Number((ap as { price_ttc?: number } | null)?.price_ttc ?? 0),
+    });
   }
+  // Frais d'envoi Mondial Relay : une seule fois par commande, accessoires compris.
+  const { items, shippingCents } = preorderItems({
+    product: { name: String((p as { name?: string }).name), priceTtc: price },
+    quantity: Number(r.quantity ?? 1),
+    accessories,
+    shippingTtc: Number((st as { shipping_cost?: number } | null)?.shipping_cost ?? 0),
+  });
   const { createArtisanCheckout } = await import("./stripe.server");
   const session = await createArtisanCheckout({
-    account,
+    ...targetArgs(target),
     email: String(r.email ?? ""),
     items,
-    metadata: { kind: "art_reservation", company_id: companyId, reservation_id: reservationId },
-    successUrl: site ? `${site}/merci.html?paye=1` : `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=1`,
-    cancelUrl: site ? `${site}/?paye=0` : `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=0`,
+    metadata: {
+      kind: "art_reservation",
+      company_id: companyId,
+      reservation_id: reservationId,
+      shipping_cents: String(shippingCents),
+    },
+    successUrl: site
+      ? `${site}/merci.html?paye=1`
+      : `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=1`,
+    cancelUrl: site
+      ? `${site}/?paye=0`
+      : `${origin}/precommande?b=${encodeURIComponent(slug)}&paye=0`,
   });
   await db
     .from("art_reservations")
@@ -229,6 +258,8 @@ export async function markStripePaid(db: ArtDb, meta: Record<string, string>): P
       accessories: res.accessories ?? "",
       channel,
       reservation_id: res.id,
+      // Port payé avec la précommande : porté une seule fois, sur la commande du coffret.
+      shipping_billed: Math.max(0, Number(meta["shipping_cents"] ?? 0)) / 100,
       ...paid,
       notes: [
         res.gift_for ? `Pour : ${String(res.gift_for)}` : "",
@@ -254,18 +285,16 @@ export async function markStripePaid(db: ArtDb, meta: Record<string, string>): P
       .eq("note", `Accessoire ajouté à ${String((main as { name?: string } | null)?.name ?? "")}`)
       .is("order_id", null);
     for (const a of (accs ?? []) as { id: string; product_id: string }[]) {
-      await db
-        .from("art_orders")
-        .insert({
-          company_id: companyId,
-          customer_id: customerId,
-          product_id: a.product_id,
-          quantity: 1,
-          channel,
-          reservation_id: a.id,
-          ...paid,
-          notes: `Accessoire de la précommande ${String((main as { name?: string } | null)?.name ?? "")}`,
-        });
+      await db.from("art_orders").insert({
+        company_id: companyId,
+        customer_id: customerId,
+        product_id: a.product_id,
+        quantity: 1,
+        channel,
+        reservation_id: a.id,
+        ...paid,
+        notes: `Accessoire de la précommande ${String((main as { name?: string } | null)?.name ?? "")}`,
+      });
     }
   }
 }

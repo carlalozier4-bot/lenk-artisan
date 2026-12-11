@@ -1,0 +1,78 @@
+/**
+ * Artisans & Créateurs — mode « compte direct » de Stripe.
+ *
+ * L'artisane a déjà son propre compte Stripe : plutôt que de lui faire ouvrir un second compte via Connect,
+ * le logiciel encaisse avec une clé de SON compte (clé restreinte rk_live_… de préférence), saisie par elle
+ * dans les variables Netlify (jamais en base, jamais dans le code) :
+ *   STRIPE_DIRECT_COMPANY_ID      identifiant LENK de l'entreprise concernée (une seule entreprise par clé)
+ *   STRIPE_DIRECT_KEY             clé du compte Stripe de l'artisane (droit d'écriture « Checkout Sessions »)
+ *   STRIPE_DIRECT_WEBHOOK_SECRET  secret whsec_… de l'endpoint classique /api/stripe-direct-webhook de ce compte
+ * Le paiement est créé sans en-tête Stripe-Account ; le webhook est un endpoint ordinaire du compte (pas Connect).
+ */
+
+export type DirectConfig = { key: string; webhookSecret: string };
+type Env = Record<string, string | undefined>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KEY = /^(rk|sk)_(live|test)_[A-Za-z0-9]+$/;
+
+/** Configuration du mode direct pour cette entreprise, ou null si elle n'est pas concernée ou incomplète. */
+export function directConfig(env: Env, companyId: string): DirectConfig | null {
+  const company = (env["STRIPE_DIRECT_COMPANY_ID"] ?? "").trim().toLowerCase();
+  const key = (env["STRIPE_DIRECT_KEY"] ?? "").trim();
+  const webhookSecret = (env["STRIPE_DIRECT_WEBHOOK_SECRET"] ?? "").trim();
+  if (!UUID.test(company) || company !== companyId.trim().toLowerCase()) return null;
+  if (!KEY.test(key) || !webhookSecret.startsWith("whsec_")) return null;
+  return { key, webhookSecret };
+}
+
+/** Ce qui manque pour activer le mode direct (affiché à l'artisane, sans jamais montrer de valeur). */
+export function directMissing(env: Env, companyId: string): string[] {
+  const out: string[] = [];
+  const company = (env["STRIPE_DIRECT_COMPANY_ID"] ?? "").trim().toLowerCase();
+  if (company !== companyId.trim().toLowerCase()) out.push("STRIPE_DIRECT_COMPANY_ID");
+  if (!KEY.test((env["STRIPE_DIRECT_KEY"] ?? "").trim())) out.push("STRIPE_DIRECT_KEY");
+  if (!(env["STRIPE_DIRECT_WEBHOOK_SECRET"] ?? "").trim().startsWith("whsec_"))
+    out.push("STRIPE_DIRECT_WEBHOOK_SECRET");
+  return out;
+}
+
+/** Le mode direct a-t-il été lancé pour cette entreprise (au moins la variable d'entreprise posée) ? */
+export function directRequested(env: Env, companyId: string): boolean {
+  return (
+    (env["STRIPE_DIRECT_COMPANY_ID"] ?? "").trim().toLowerCase() === companyId.trim().toLowerCase()
+  );
+}
+
+export type CheckoutItem = { name: string; amountCents: number; quantity: number };
+export const SHIPPING_LABEL = "Envoi Mondial Relay (Point Relais)";
+
+/**
+ * Lignes du paiement d'une précommande : le coffret, chaque accessoire, puis les frais d'envoi
+ * UNE seule fois par commande, quel que soit le nombre de coffrets ou d'accessoires.
+ */
+export function preorderItems(input: {
+  product: { name: string; priceTtc: number };
+  quantity: number;
+  accessories: { name: string; priceTtc: number }[];
+  shippingTtc: number;
+}): { items: CheckoutItem[]; shippingCents: number } {
+  const cents = (v: number) => Math.round(Number(v || 0) * 100);
+  const items: CheckoutItem[] = [
+    {
+      name: input.product.name,
+      amountCents: cents(input.product.priceTtc),
+      quantity: Math.max(1, Math.floor(input.quantity || 1)),
+    },
+  ];
+  for (const a of input.accessories)
+    if (cents(a.priceTtc) > 0)
+      items.push({ name: a.name, amountCents: cents(a.priceTtc), quantity: 1 });
+  const shippingCents = Math.max(0, cents(input.shippingTtc));
+  if (shippingCents > 0)
+    items.push({ name: SHIPPING_LABEL, amountCents: shippingCents, quantity: 1 });
+  return { items, shippingCents };
+}
+
+export const itemsTotalCents = (items: CheckoutItem[]) =>
+  items.reduce((t, i) => t + i.amountCents * i.quantity, 0);

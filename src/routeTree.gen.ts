@@ -163,6 +163,7 @@ import { Route as ApiHotelIcalRouteImport } from './routes/api/hotel-ical'
 import { Route as ApiPowensCallbackRouteImport } from './routes/api/powens-callback'
 import { Route as ApiPowensWebhookRouteImport } from './routes/api/powens-webhook'
 import { Route as ApiStripeConnectWebhookRouteImport } from './routes/api/stripe-connect-webhook'
+import { Route as ApiStripeDirectWebhookRouteImport } from './routes/api/stripe-direct-webhook'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe-webhook'
 import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
 import { Route as AuthResetRouteImport } from './routes/auth_.reset'
@@ -938,6 +939,11 @@ const ApiStripeConnectWebhookRoute = ApiStripeConnectWebhookRouteImport.update({
   path: '/api/stripe-connect-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStripeDirectWebhookRoute = ApiStripeDirectWebhookRouteImport.update({
+  id: '/api/stripe-direct-webhook',
+  path: '/api/stripe-direct-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   id: '/api/stripe-webhook',
   path: '/api/stripe-webhook',
@@ -1108,6 +1114,7 @@ export interface FileRoutesByFullPath {
   '/api/powens-callback': typeof ApiPowensCallbackRoute
   '/api/powens-webhook': typeof ApiPowensWebhookRoute
   '/api/stripe-connect-webhook': typeof ApiStripeConnectWebhookRoute
+  '/api/stripe-direct-webhook': typeof ApiStripeDirectWebhookRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset': typeof AuthResetRoute
@@ -1266,6 +1273,7 @@ export interface FileRoutesByTo {
   '/api/powens-callback': typeof ApiPowensCallbackRoute
   '/api/powens-webhook': typeof ApiPowensWebhookRoute
   '/api/stripe-connect-webhook': typeof ApiStripeConnectWebhookRoute
+  '/api/stripe-direct-webhook': typeof ApiStripeDirectWebhookRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset': typeof AuthResetRoute
@@ -1426,6 +1434,7 @@ export interface FileRoutesById {
   '/api/powens-callback': typeof ApiPowensCallbackRoute
   '/api/powens-webhook': typeof ApiPowensWebhookRoute
   '/api/stripe-connect-webhook': typeof ApiStripeConnectWebhookRoute
+  '/api/stripe-direct-webhook': typeof ApiStripeDirectWebhookRoute
   '/api/stripe-webhook': typeof ApiStripeWebhookRoute
   '/auth_/callback': typeof AuthCallbackRoute
   '/auth_/reset': typeof AuthResetRoute
@@ -1586,6 +1595,7 @@ export interface FileRouteTypes {
     | '/api/powens-callback'
     | '/api/powens-webhook'
     | '/api/stripe-connect-webhook'
+    | '/api/stripe-direct-webhook'
     | '/api/stripe-webhook'
     | '/auth/callback'
     | '/auth/reset'
@@ -1744,6 +1754,7 @@ export interface FileRouteTypes {
     | '/api/powens-callback'
     | '/api/powens-webhook'
     | '/api/stripe-connect-webhook'
+    | '/api/stripe-direct-webhook'
     | '/api/stripe-webhook'
     | '/auth/callback'
     | '/auth/reset'
@@ -1903,6 +1914,7 @@ export interface FileRouteTypes {
     | '/api/powens-callback'
     | '/api/powens-webhook'
     | '/api/stripe-connect-webhook'
+    | '/api/stripe-direct-webhook'
     | '/api/stripe-webhook'
     | '/auth_/callback'
     | '/auth_/reset'
@@ -2062,6 +2074,7 @@ export interface RootRouteChildren {
   ApiPowensCallbackRoute: typeof ApiPowensCallbackRoute
   ApiPowensWebhookRoute: typeof ApiPowensWebhookRoute
   ApiStripeConnectWebhookRoute: typeof ApiStripeConnectWebhookRoute
+  ApiStripeDirectWebhookRoute: typeof ApiStripeDirectWebhookRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthResetRoute: typeof AuthResetRoute
@@ -3147,6 +3160,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeConnectWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/stripe-direct-webhook': {
+      id: '/api/stripe-direct-webhook'
+      path: '/api/stripe-direct-webhook'
+      fullPath: '/api/stripe-direct-webhook'
+      preLoaderRoute: typeof ApiStripeDirectWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/stripe-webhook': {
       id: '/api/stripe-webhook'
       path: '/api/stripe-webhook'
@@ -3336,6 +3356,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPowensCallbackRoute: ApiPowensCallbackRoute,
   ApiPowensWebhookRoute: ApiPowensWebhookRoute,
   ApiStripeConnectWebhookRoute: ApiStripeConnectWebhookRoute,
+  ApiStripeDirectWebhookRoute: ApiStripeDirectWebhookRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthResetRoute: AuthResetRoute,
